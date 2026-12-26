@@ -8,7 +8,9 @@
     "package": "node tests/package.js",
     "integration": "node tests/integration.js",
     "verify": "sh tests/check-archive.sh",
-    "sign": "sh tests/sign.sh"
+    "sign": "sh tests/sign.sh",
+    "verify:ci": "sh tests/check-archive.sh ci",
+    "release:sign": "sh tests/release-draft.sh"
   },
   "type": "module",
   "devDependencies": {

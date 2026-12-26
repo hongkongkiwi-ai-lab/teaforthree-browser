@@ -15,8 +15,16 @@ node tests/voice-browser.js
 node tests/regression.js
 node tests/transfers-browser.js
 node tests/agent-browser.js
-npm run integration
+case "${1:-full}" in
+  full) npm run integration ;;
+  ci) echo "Browser checks only. Local T3 integration runs before signing." ;;
+  *) exit 2 ;;
+esac
 
 shasum -a 256 -c "$folder.sha"
 diff -qr -x .DS_Store extension "$folder"
-mv "$folder.sha" "$archive.verified"
+node tests/store-package.js
+node ports/build.js
+if [ "${1:-full}" = full ]; then
+  mv "$folder.sha" "$archive.verified"
+fi
