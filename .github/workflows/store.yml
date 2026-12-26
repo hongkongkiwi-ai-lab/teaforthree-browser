@@ -1,0 +1,67 @@
+name: Upload a store draft
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Signed GitHub release tag, for example v1.2.0
+        required: true
+        type: string
+      store:
+        description: Existing listing to update
+        type: choice
+        required: true
+        options: [chrome, edge]
+permissions:
+  contents: read
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: ${{ inputs.store }}
+    concurrency: store-${{ inputs.store }}
+    steps:
+      - name: Verify release package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="teaforthree-${TAG#v}-store.zip"
+          gh release download "$TAG" -p "$file" -p SHA256SUMS
+          awk -v file="$file" '$2 == file {print $1 "  " file}' SHA256SUMS | sha256sum -c -
+          unzip -p "$file" manifest.json | jq -e --arg v "${TAG#v}" '.version == $v and (has("update_url") | not)'
+          mv "$file" store.zip
+      - name: Upload Chrome draft
+        if: inputs.store == 'chrome'
+        env:
+          CLIENT: ${{ secrets.CWS_CLIENT_ID }}
+          SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH: ${{ secrets.CWS_REFRESH_TOKEN }}
+          PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
+          ITEM: ${{ vars.CWS_ITEM_ID }}
+        run: |
+          set -euo pipefail
+          : "${CLIENT:?Missing Chrome client}" "${SECRET:?Missing Chrome secret}" "${REFRESH:?Missing Chrome token}" "${PUBLISHER:?Missing publisher}" "${ITEM:?Missing item}"
+          token=$(curl -fsS https://oauth2.googleapis.com/token --data-urlencode "client_id=$CLIENT" \
+            --data-urlencode "client_secret=$SECRET" --data-urlencode "refresh_token=$REFRESH" \
+            -d grant_type=refresh_token | jq -er .access_token)
+          echo "::add-mask::$token"
+          curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/zip' \
+            --data-binary @store.zip "https://chromewebstore.googleapis.com/upload/v2/publishers/$PUBLISHER/items/$ITEM:upload" \
+            | jq -er '.uploadState | select(. == "SUCCEEDED" or . == "IN_PROGRESS" or . == "UPLOAD_IN_PROGRESS")'
+      - name: Upload Edge draft
+        if: inputs.store == 'edge'
+        env:
+          CLIENT: ${{ secrets.EDGE_CLIENT_ID }}
+          KEY: ${{ secrets.EDGE_API_KEY }}
+          PRODUCT: ${{ vars.EDGE_PRODUCT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CLIENT:?Missing Edge client}" "${KEY:?Missing Edge API key}" "${PRODUCT:?Missing product}"
+          curl -fsS -o /dev/null -H "Authorization: ApiKey $KEY" -H "X-ClientID: $CLIENT" \
+            -H 'Content-Type: application/zip' --data-binary @store.zip \
+            "https://api.addons.microsoftedge.microsoft.com/v1/products/$PRODUCT/submissions/draft/package"
+      - run: echo 'Upload accepted. Check processing and review the draft in the store dashboard.' >> "$GITHUB_STEP_SUMMARY"
