@@ -1,4 +1,6 @@
-export async function recordSteps(op, step) {
+export async function recordSteps(op, step, urlAtReview) {
+  if (op !== "end" && urlAtReview && location.href !== urlAtReview)
+    return { error: "Page changed. Review again." };
   const state = (globalThis.__teaRecord ??= {});
   const safe = (e) =>
     e?.isConnected &&

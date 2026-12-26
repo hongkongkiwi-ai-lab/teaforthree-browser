@@ -6,7 +6,7 @@
 
 <img src="docs/sidebar.png" width="300" alt="Tea for Three open in the test project, showing page and comparison prompts" align="right">
 
-A standalone Chrome side panel for the T3 Code server running on this computer. Version 0.4.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+A standalone Chrome side panel for the T3 Code server running on this computer. Version 0.6.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
 
 ## Start with an everyday task
 
@@ -28,7 +28,7 @@ On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-
 
 ## Install unpacked and pair on macOS
 
-1. Unzip [teaforthree-0.4.0.zip](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/releases/download/v0.4.0/teaforthree-0.4.0.zip) into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
+1. Unzip [teaforthree-0.6.0.zip](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/releases/download/v0.6.0/teaforthree-0.6.0.zip) into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Pin **Tea for Three** in the Extensions menu. Open an ordinary web page and click the green teacup icon.
 4. With T3 Code running, run this command in Terminal.
@@ -56,7 +56,19 @@ The default session ends on browser restart, extension reload or expiry. Remembe
 - **Review a browser step.** Turn on **Controls** before attaching a page with no selection. Ask “Highlight the export button.” A supported proposal offers **Review** and then **Apply**. Return to the original tab first. Reattach after navigation or changes. Clicks can submit forms and typing can autosave.
 - **Resume work.** Use the conversation dropdown or start a new thread with **＋**. Save reusable prompts with **/**. Use **Stop** to request a T3 run interruption. Respond to provider approvals and questions in T3.
 
-## Browser tools in 0.4.0
+## New in 0.6.0
+
+- **Watch one element.** Click **Pick**, select text on a secure page, then choose **Watch this text**. Pick a one, five or fifteen minute interval. The original tab must stay open. Tea compares a local digest in the same document for up to an hour, without refreshing, sending text to T3 or repeating a browser action. A change, lost grant, password field, expired login or navigation ends the watch at the next check. Avoid private pages. The session record contains the address, selector, digest, timestamps and status. URLs with credentials, queries or fragments are excluded. Manage up to ten under **Tools → Page watches**. Enable notifications in **Site access**. Checks depend on Chrome being awake.
+- **Rehearse a workflow.** Choose a recorded workflow, then **Edit version** to rename, reorder, remove or relabel steps and add expected final text. Save up to 25 versions. **Dry run** checks each target against the current page without interacting. Later targets can be unavailable until earlier steps run. Reviewed replay lasts up to ten minutes and 20 steps. After an interruption, check **Recent activity** before restarting. Tea keeps the 60 most recent workflow events per connection with origin, step, version and outcome. No automatic retries. Clear or export records there.
+- **Transfer website files.** Under **Tools → Website files**, choose one visible labeled file input and a local file, check the signed-in account and approve. A site can upload immediately. Tea checks the file field and cannot confirm server acceptance. Downloads handle up to ten visible same-origin file links per batch without query strings, fragments or redirects. Each file is limited to 4 MB. Supported types are PDF, PNG, JPEG, WebP, CSV, TSV, Markdown and plain text. Only download trusted files. Chrome’s optional downloads permission covers your download history and can be revoked in **Site access**. Cancel remaining items during a batch. Completed files remain on disk. The latest receipt includes filenames and origins until cleared. Review it before retrying.
+- **Export editable copies.** Use **Files and exports → Make document** or **Make slides** after a reply. Edit the draft and save an OpenDocument text file (ODT) or presentation (ODP). Review layout in your editor. **Tables → CSV → Make spreadsheet** creates an ODS workbook. Preview an optional numeric SUM range. Other cells stay plain text, including formula-like strings. These are local exports. Tea does not edit cloud files in place.
+- **Managed profiles.** The [managed storage schema](extension/managed.json) accepts exact blocked origins and switches for read-only page interaction, website transfers, diagnostics and schedules. These controls apply to Tea’s page tools and scheduler. They do not restrict other extensions, existing files or independent T3 provider tools.
+
+### Developer tools added in 0.5.0
+
+Mask private regions in screenshots and demo frames before saving or attaching. **Stop and clear** detaches the diagnostic monitor. Some common secret patterns are filtered. Inspect error messages and page headings before sharing. After **Fix in T3**, use **Check my fix** for the text comparison, an editable before-and-after report and a downloadable Patchright assertion. The test uses a fresh profile. Recorded text fields in exported tests read synthetic values from environment variables such as `TEA_FIELD_1`. Review the target and actions before running a test. Page changes between review and execution can now invalidate approval even if the button label stays the same.
+
+## Browser tools in 0.6.0
 
 Click the teacup on a web page. The domain in the sidebar opens the full-page reader. **Pick** inspects the next element you click. **Tools** opens the remaining controls.
 
@@ -89,7 +101,7 @@ Open **Schedules** again for submission status, the latest thread link and cance
 
 - The extension uses T3's local token exchange, authenticated HTTP snapshots and ticketed WebSocket commands. It only requests orchestration read and operate scopes, which still allow access across projects and threads. No extra HTTP server is installed. T3 updates can change the protocol.
 - Page and image attachments require manual review and an approval-required thread. This mode still permits some agent tools. A prompt telling the agent to ignore page instructions cannot enforce isolation. Only share trusted content and check the destination. Avoid secrets, login screens, private forms and sensitive accounts. Submitted data can be retained by T3 and its provider.
-- Page text extraction excludes ordinary form values and strips URL queries and fragments. It can still include sensitive text, titles, paths and control labels. Screenshots contain visible pixels. Saved prompts persist locally. No continuous browsing history collection or background page monitoring.
+- Page text extraction excludes ordinary form values and strips URL queries and fragments. It can still include sensitive text, titles, paths and control labels. Screenshots contain visible pixels. Saved prompts persist locally. History search and temporary background watches are opt-in.
 - If a page cannot be attached, click the toolbar icon on that tab again. Internal Chrome pages, some protected sites, nested frames, closed shadow roots, canvas editors and PDF viewers may be inaccessible. Text capture is limited to 16,000 characters per page. Image upload supports one image per message, up to 10 MB after conversion.
 - Actions depend on the model returning a valid proposal for a visible control. A changed or expired target requires fresh context. Site event handlers may reject simulated clicks or fills. Check the page before retrying. If message delivery is uncertain, refresh the thread first.
 - This release handles one reviewed browser step at a time. It does not expose a browser profile to other agents, run unattended page actions or support remote T3 Connect servers. See the [roadmap](PLAN.md) and [use cases](docs/use-cases.md).
@@ -106,7 +118,7 @@ npx patchright install chromium
 npm run verify
 ```
 
-The verifier creates the ZIP, extracts it to a temporary folder, runs unit tests and loads the packaged extension into isolated headless Chromium. The browser suite uses local HTML and a simulated server. The integration suite starts a disposable T3 server on a temporary loopback port, with a temporary home and a deterministic local provider. It exercises pairing, an image upload, two turns, restored source previews and an alarm-triggered task in a separate thread. Tests open the panel document directly. Chrome toolbar gestures, native side-panel placement and responses from a paid model are outside this check.
+The verifier creates the ZIP, extracts it to a temporary folder, runs unit tests and loads the packaged extension into isolated headless Chromium. The browser suite uses local HTML and a simulated server. The integration suite starts a disposable T3 server on a temporary loopback port, with a temporary home and a deterministic local provider. It exercises pairing, an image upload, two turns, restored source previews and an alarm-triggered task in a separate thread. Tests open the panel document directly. The suite also checks partial transfers, background watch alarms, a failing and corrected fixture and generated OpenDocument packages. Chrome toolbar gestures, native permission dialogs, native side-panel placement and responses from a paid model are outside this check.
 
 
 ## Releases and licensing

@@ -1,5 +1,11 @@
 // Chrome serializes this function. Keep all page access in the isolated world.
-export async function documentTool(op, data = {}) {
+export async function documentTool(op, data = {}, urlAtReview) {
+  if (
+    urlAtReview &&
+    location.href !== urlAtReview &&
+    !["stop", "undo"].includes(op)
+  )
+    return { error: "Page changed. Review again." };
   const fail = (reason) => ({ error: reason });
   if (!/^https?:$/.test(location.protocol) || !document.body)
     return fail("Choose an HTTP or HTTPS page.");

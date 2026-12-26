@@ -1,6 +1,6 @@
 # Tea for Three browser feature audit
 
-This is the historical baseline. See the [0.4.0 tools guide](../README.md#browser-tools-in-040) for subsequent changes. The counts below apply only to the reviewed commit.
+This is the historical baseline. See the [0.6.0 tools guide](../README.md#new-in-060) for subsequent changes. The counts below apply only to the reviewed commit.
 
 26 December 2026 · Extension 0.2.0 · Reviewed commit 4f36fe1 · Local T3 Code 0.1.18
 

@@ -130,11 +130,13 @@ export function mount(bridge) {
             ? "Transfers"
             : undefined,
       );
+    if (!doc && (await chrome.tabs.get(t.id)).url !== t.url)
+      throw Error("Page changed. Choose the page again.");
     const target = { tabId: t.id, ...(doc ? { documentIds: [doc] } : {}) };
     const [r] = await chrome.scripting.executeScript({
       target,
       func,
-      args: [op, data ?? {}],
+      args: [op, data ?? {}, func === observe ? check(t).origin : t.url],
       world: func === observe ? "MAIN" : "ISOLATED",
     });
     if (!r || r.result == null || r.result.error)

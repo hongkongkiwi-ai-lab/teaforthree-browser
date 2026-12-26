@@ -42,7 +42,9 @@ export function activity(op, { id, text }) {
 }
 
 // Opt-in, temporary main-world instrumentation. Never serialize objects or request data.
-export function observe(op) {
+export function observe(op, _, urlAtReview) {
+  if (op !== "stop" && urlAtReview && location.origin !== urlAtReview)
+    return { error: "Page changed. Review again." };
   const key = Symbol.for("tea.diagnostic.monitor");
   if (op === "read")
     return typeof window[key]?.read === "function" ? window[key].read() : [];
@@ -109,7 +111,9 @@ export function observe(op) {
   XMLHttpRequest.prototype.send = xhr;
   return true;
 }
-export function verifyElement(op, { selector, expected }) {
+export function verifyElement(op, { selector, expected }, urlAtReview) {
+  if (urlAtReview && location.href !== urlAtReview)
+    return { error: "Page changed. Review again." };
   const matches = document.querySelectorAll(selector);
   if (matches.length !== 1)
     return { error: "Could not identify the same element. Pick it again." };

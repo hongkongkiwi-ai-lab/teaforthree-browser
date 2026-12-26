@@ -17,6 +17,22 @@ try {
   await panel.fill("#provider", "codex");
   await panel.fill("#slug", "gpt-5.4");
   await panel.setInputFiles("#file", "extension/icon128.png");
+  const canvas = panel.locator("dialog[open] canvas");
+  const bounds = await canvas.boundingBox();
+  await panel.mouse.move(bounds.x + 1, bounds.y + 1);
+  await panel.mouse.down();
+  await panel.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await panel.mouse.up();
+  await panel.getByRole("button", { name: "Mask selection" }).click();
+  assert.deepEqual(
+    await canvas.evaluate((c) =>
+      Array.from(c.getContext("2d").getImageData(16, 16, 1, 1).data),
+    ),
+    [21, 21, 21, 255],
+  );
   await panel.click("#ok");
   await panel.waitForSelector(".chip");
   await panel.fill(
