@@ -6,6 +6,12 @@ base=$(node -p 'require("./extension/manifest.json").update_url.replace(/updates
 name=$(node -p 'require("./package.json").name')
 key="${SIGNING_KEY:-$HOME/.config/$name/release.pem}"
 test -s "$key" || { echo "Supply the original private key via SIGNING_KEY" >&2; exit 1; }
-npm run package
-node_modules/.bin/crx3 -p "$key" -o "$name.crx" -x updates.xml --appVersion "$version" --browserVersion 116.0.0.0 --crxURL "$base$name.crx" < "teaforthree-$version.zip"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+npm run verify
+cp "teaforthree-$version.zip" "teaforthree-$version.zip.verified" "$stage/"
+# Only sign the bytes that passed the archive checks.
+(cd "$stage" && shasum -a 256 -c "teaforthree-$version.zip.verified")
+node_modules/.bin/crx3 -p "$key" -o "$name.crx" -x updates.xml --appVersion "$version" --browserVersion 116.0.0.0 --crxURL "$base$name.crx" < "$stage/teaforthree-$version.zip"
+cmp "$stage/teaforthree-$version.zip" "teaforthree-$version.zip"
 shasum -a 256 "$name.crx" updates.xml "teaforthree-$version.zip" > SHA256SUMS

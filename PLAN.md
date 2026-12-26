@@ -1,5 +1,7 @@
 # T3 Code browser sidebar — product and implementation plan
 
+[Browser feature review and release priorities](docs/browser-feature-audit.md) covers 70 capabilities, including a test target for each of the 64 original scenarios.
+
 **Goal** — Ask about the page you are viewing, direct work across approved tabs, and continue the same task in T3 Code. Make “point at a bug, fix it in my project, prove it works” the signature workflow.
 
 **Architecture** — A Chrome Manifest V3 side panel talks to a local native messaging host. The host adapts supported T3 interfaces to a narrow protocol. The extension owns tab access and action approval. A separate, explicitly authorized coding thread handles repository work.

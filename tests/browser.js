@@ -1,3 +1,5 @@
+import { guidedChecks } from "./guided-browser.js";
+import { studioChecks, checkSlides } from "./studio-browser.js";
 import { launch } from "./live.js";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -5,7 +7,8 @@ import { WebSocketServer } from "ws";
 import { once } from "node:events";
 const commands = [],
   errors = [];
-let stale = false;
+let stale = false,
+  rejectStop = false;
 let thread,
   runs = [],
   messages = [];
@@ -64,6 +67,19 @@ wss.on("connection", (socket) =>
   socket.on("message", (data) => {
     const { payload: c } = JSON.parse(data);
     commands.push(c);
+    if (rejectStop && c.type === "run.interrupt") {
+      socket.send(
+        JSON.stringify({
+          _tag: "Exit",
+          requestId: "1",
+          exit: {
+            _tag: "Failure",
+            cause: [{ error: { message: "Interrupt rejected" } }],
+          },
+        }),
+      );
+      return;
+    }
     if (c.type === "thread.create") thread = { ...c, id: c.threadId };
     else if (c.type === "message.dispatch") {
       const runId = crypto.randomUUID();
@@ -74,7 +90,7 @@ wss.on("connection", (socket) =>
         status: "completed",
       });
       messages.push(
-        { role: "user", text: c.text, runId },
+        { role: "user", id: c.messageId, text: c.text, runId },
         {
           role: "assistant",
           text: stale
@@ -104,13 +120,15 @@ try {
   if (process.env.SHOTS)
     await panel.screenshot({ path: process.env.SHOTS + "/connect.png" });
   await panel.fill("#link", base + "/pair#token=fixture");
-  await panel.click("form button");
+  await panel.click("#connect button");
   await panel.waitForSelector("#empty");
   if (process.env.SHOTS)
     await panel.screenshot({ path: process.env.SHOTS + "/home.png" });
   const page = await ctx.newPage();
   await page.goto(base + "/page");
   await page.bringToFront();
+  await guidedChecks(panel, page);
+  await studioChecks(panel, page);
   await panel.click("#actions");
   await panel.click("#attach");
   await panel.waitForSelector(".chip");
@@ -121,6 +139,12 @@ try {
   await panel.waitForFunction(
     () => document.querySelectorAll(".chip").length === 2,
   );
+  await panel.fill("#ask", "Compare @second");
+  await panel.press("#ask", "Enter");
+  assert.equal(await panel.inputValue("#ask"), "Compare [2] ");
+  await panel.click("#schedule");
+  assert.equal(await panel.isVisible("#jobTime"), false);
+  await panel.click("#cancel");
   await panel.fill("#ask", "Help me fill this out");
   await panel.click("#send");
   const preview = await panel.innerText("dialog");
@@ -144,8 +168,20 @@ try {
   await page.waitForFunction(
     () => document.querySelector("input").value === "Sam",
   );
+  await panel.waitForFunction(() =>
+    document
+      .querySelector("#status")
+      .textContent.includes("Verified the field"),
+  );
   assert.equal(commands[0].runtimeMode, "approval-required");
   assert.equal(commands[1].threadId, commands[0].threadId);
+  await checkSlides(panel);
+  await panel.click("#continueAction");
+  await panel.waitForSelector("dialog[open] #detail");
+  assert.match(await panel.innerText("#detail"), /Visible project brief/);
+  assert.equal(commands.length, 2);
+  await panel.click("#cancel");
+  await panel.click(".chip button:last-child");
   await panel.fill("#ask", "follow up");
   await panel.click("#send");
   await panel.waitForFunction(
@@ -155,6 +191,12 @@ try {
   assert.equal(commands[2].threadId, commands[0].threadId);
   await panel.reload();
   await panel.waitForSelector(".assistant");
+  await second.close();
+  await panel.click('.assistant button:has-text("Second page")');
+  assert.match(await panel.innerText("#detail"), /Compare this option/);
+  await panel.click("#cancel");
+  assert.equal(await panel.locator("text=Review fill").count(), 0);
+  await page.bringToFront();
   await panel.click("#attach");
   await panel.waitForSelector(".chip");
   await panel.click(".chip button");
@@ -174,11 +216,93 @@ try {
   await panel.click("#ok");
   await panel.waitForSelector("#error");
   assert.equal(await page.innerText("button"), "Delete");
+  await page.evaluate(
+    () => (document.querySelector("button").textContent = "Save"),
+  );
+  await panel.click("#attach");
+  await panel.waitForSelector(".chip");
+  await panel.fill("#ask", "Click save again");
+  await panel.click("#send");
+  await panel.click("#ok");
+  await panel.click("text=Review click");
+  await panel.click("#ok");
+  await panel.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("Control changed"),
+  );
+  assert.equal(await page.innerText("button"), "Saved");
   assert.equal(await panel.isVisible("#accounts"), false);
   const firstThread = await panel.inputValue("#thread");
+  runs.at(-1).status = "running";
+  await panel.click("#refresh");
+  await panel.waitForSelector("#stop");
+  await panel.click("#stop");
+  runs.at(-1).status = "completed";
+  await panel.click("#ok");
+  await panel.waitForSelector("#send");
+  assert.ok(!commands.some((c) => c.type === "run.interrupt"));
+  runs.at(-1).status = "running";
+  await panel.click("#refresh");
+  await panel.waitForSelector("#stop");
+  await panel.click("#stop");
+  runs.at(-1).status = "completed";
+  runs.push({
+    id: crypto.randomUUID(),
+    ordinal: runs.length + 1,
+    status: "waiting",
+  });
+  await panel.click("#ok");
+  await panel.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("Waiting for input"),
+  );
+  assert.ok(!commands.some((c) => c.type === "run.interrupt"));
+  rejectStop = true;
+  await panel.click("#stop");
+  await panel.click("#ok");
+  await panel.waitForSelector("#error");
+  assert.match(await panel.innerText("#error"), /Interrupt rejected/);
+  assert.ok(await panel.isEnabled("#stop"));
+  rejectStop = false;
+  await panel.bringToFront();
+  await ctx.serviceWorkers()[0].evaluate(async () => {
+    const windowId = (await chrome.windows.getLastFocused()).id;
+    await chrome.runtime
+      .sendMessage({ type: "review-stop", windowId })
+      .catch(() => {});
+  });
+  await panel.waitForSelector("dialog[open]");
+  await panel.click("#ok");
+  await panel.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("Stop requested"),
+  );
+  assert.equal(commands.at(-1).runId, runs.at(-1).id);
+  runs.at(-1).status = "interrupted";
+  await panel.click("#refresh");
+  await panel.waitForSelector("#send");
   await panel.fill("#ask", "Private work shortcut");
   await panel.click("#prompts");
+  await panel.fill("#shortcutName", "work");
   await panel.click("#ok");
+  await panel.waitForFunction(
+    () => document.querySelector("#status").textContent === "Saved /work",
+  );
+  await panel.fill("#ask", "Use /work");
+  await panel.waitForSelector("#choices button");
+  await panel.press("#ask", "Tab");
+  assert.equal(await panel.inputValue("#ask"), "Use Private work shortcut");
+  await panel.click("#prompts");
+  await panel.fill("#shortcutName", "WORK");
+  assert.ok(await panel.isDisabled("#ok"));
+  await panel.click("#cancel");
+  await panel.click("#schedule");
+  await panel.check("#repeatDaily");
+  await panel.click("#ok");
+  await panel.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("Scheduled for"),
+  );
+  await panel.click("#schedule");
+  await panel.click("text=Cancel schedule");
+  await panel.waitForSelector(".job", { state: "detached" });
+  await panel.click("#cancel");
   await panel.fill("#ask", "");
   const other = createServer((req, res) => {
     res.setHeader("content-type", "application/json");

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tea for Three",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "minimum_chrome_version": "116",
   "description": "An unofficial browser sidebar compatible with T3 Code. Independent and unaffiliated with T3 Tools, Inc.",
   "permissions": [
@@ -9,12 +9,12 @@
     "scripting",
     "sidePanel",
     "storage",
-    "contextMenus"
+    "contextMenus",
+    "alarms"
   ],
-  "host_permissions": [
-    "http://127.0.0.1/*",
-    "http://localhost/*"
-  ],
+  "optional_permissions": ["tabs", "tabGroups", "history", "notifications"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
   "action": {
     "default_title": "Open Tea for Three and grant this tab",
     "default_icon": {
@@ -28,13 +28,20 @@
     "default_path": "panel.html"
   },
   "background": {
-    "service_worker": "worker.js"
+    "service_worker": "worker.js",
+    "type": "module"
   },
   "commands": {
     "_execute_action": {
       "suggested_key": {
         "default": "Alt+Shift+Y"
       }
+    },
+    "stop-run": {
+      "suggested_key": {
+        "default": "Alt+Shift+X"
+      },
+      "description": "Review stopping the current Tea for Three run"
     }
   },
   "content_security_policy": {

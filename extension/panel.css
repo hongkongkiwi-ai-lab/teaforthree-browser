@@ -479,3 +479,114 @@ form .remember {
 #back {
   width: 100%;
 }
+#choices {
+  max-height: 24vh;
+  overflow: auto;
+  margin-bottom: 6px;
+}
+#choices button,
+.message button {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#choices button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+#choices [aria-selected="true"],
+#status.running {
+  background: var(--soft);
+  color: var(--brand);
+}
+#status.running {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.shortcut {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.shortcut button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+#schedule {
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  color: var(--brand);
+  text-decoration: underline;
+}
+.job {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.job pre {
+  max-height: 120px;
+  overflow: auto;
+}
+#quickTasks {
+  display: grid;
+  gap: 6px;
+}
+#quickTasks button {
+  text-align: left;
+}
+#guide {
+  margin: 8px 12px;
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 12px;
+  font-size: 13px;
+  overflow: auto;
+  max-height: 30vh;
+}
+#guide button {
+  margin: 6px 6px 0 0;
+}
+.taskField {
+  display: grid;
+  gap: 4px;
+}
+#quickStart hr {
+  margin: 20px 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+#empty .brew {
+  width: 76px;
+}
+#detail textarea[aria-label="Results to include"] {
+  max-height: 40vh;
+}
+
+#localTask {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+#localTask input {
+  flex: 1;
+  width: 0;
+}
+#setup:has(#quickStart:not([hidden])) .brew {
+  width: 66px;
+}
+#setup:has(#quickStart:not([hidden])) {
+  margin: 0 auto;
+}
+#quickTasks button {
+  font-size: 13px;
+}

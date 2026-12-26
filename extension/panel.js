@@ -1,3 +1,4 @@
+import { jobs, schedule, removeJob } from "./schedules.js";
 import {
   connections,
   storeAccount,
@@ -12,7 +13,7 @@ import { screenshot, crop, previewImage, readImage } from "./images.js";
 let picture;
 import { client, pair, createThread, message, uuid } from "./t3.js";
 import { capture, act } from "./page.js";
-import { compose, proposal } from "./context.js";
+import { compose, proposal, history } from "./context.js";
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -63,27 +64,227 @@ let session,
   shell,
   thread,
   run,
+  interrupting,
+  readSerial = 0,
   locked = false,
   epoch = 0,
   timer,
   sources = [],
   pending,
   windowId;
-const suggestions = {
-  "Summarize this page": "Summarize the main points with source references.",
-  "Compare attached tabs":
-    "Compare these pages in a table and flag differences.",
-  "Investigate a bug":
-    "Help diagnose this issue from the page and propose a fix.",
-  "Guide me on this page": "Show me where to click to ",
+import { intent, recipes, searchURL, defaults, gmail } from "./everyday.js";
+import { allow } from "./rules.js";
+const guide = $("guide");
+$("localTask").onsubmit = (e) => {
+  e.preventDefault();
+  const text = e.target.querySelector("input").value.trim(),
+    kind = intent(text);
+  if (kind) guard(() => everyday(kind, text))();
+  else
+    guidance(
+      "Try “Find jobs in London” or “Mark this email as important”. Connect below for other questions.",
+      button("Search the web", () => everyday("web", text)),
+    );
 };
-for (const [label, value] of Object.entries(suggestions))
-  $("suggestions").append(
-    button(label, () => {
-      $("ask").value = value;
-      $("ask").focus();
+function guidance(text, ...buttons) {
+  guide.replaceChildren(
+    el("div", text),
+    ...buttons,
+    button("Dismiss", () => {
+      guide.hidden = true;
+      guide.replaceChildren();
     }),
   );
+  guide.hidden = false;
+}
+async function everyday(kind, text = "") {
+  if (locked || run || dialog.open) return;
+  guide.hidden = true;
+  if (kind === "mail") {
+    const current = async () =>
+      (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+    const tab = await current();
+    if (!tab?.url || new URL(tab.url).origin !== "https://mail.google.com") {
+      guidance(
+        "Open one Gmail conversation, click the Tea toolbar icon there, then try again.",
+        button("Try again", () => everyday(kind, text)),
+      );
+      return;
+    }
+    const key = uuid();
+    async function check(op, doc) {
+      await allow(tab.url, true);
+      const live = await current();
+      if (live.id !== tab.id || tab.url !== live.url)
+        throw Error("Return to the same Gmail conversation.");
+      const [r] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, ...(doc ? { documentIds: [doc] } : {}) },
+        func: gmail,
+        args: [op, key],
+      });
+      if (!r?.result || r.result.error)
+        throw Error(r?.result?.error || "Check Gmail before trying again.");
+      return r;
+    }
+    const preview = await check("preview");
+    if (preview.result.status) {
+      guidance(preview.result.status);
+      return;
+    }
+    if (
+      !(await confirm(
+        "Mark as important?",
+        [
+          el("strong", preview.result.title),
+          el(
+            "div",
+            "This changes the open Gmail conversation. No message content goes to T3.",
+          ),
+        ],
+        "Mark as important",
+      ))
+    )
+      return;
+    const result = await check("apply", preview.documentId);
+    guidance(result.result.status);
+    if (text && $("ask").value.trim() === text) $("ask").value = "";
+    return;
+  }
+  const [title, first, second, provider, question] = recipes[kind];
+  const input = (name, value) => {
+    const label = el("label", name, "taskField"),
+      field = el("input");
+    field.value = value;
+    field.maxLength = 240;
+    field.placeholder = name;
+    label.append(field);
+    return { label, field };
+  };
+  const [term, location] = defaults(kind, text);
+  const a = input(first, term),
+    b = input(second, location);
+  let useChat = false;
+  const alternate =
+    text && !document.querySelector("main").hidden
+      ? [
+          button("Ask T3 instead", () => {
+            useChat = true;
+            dialog.close("no");
+          }),
+        ]
+      : [];
+  const decision = confirm(
+    title,
+    [
+      ...(text ? [el("small", text)] : []),
+      a.label,
+      b.label,
+      el(
+        "div",
+        "1. Open " +
+          provider +
+          " in a new tab. Only these search terms go to the site.",
+      ),
+      el(
+        "div",
+        "2. Choose which results to share. Nothing is submitted on your behalf.",
+      ),
+      ...alternate,
+    ],
+    "Search " + provider,
+  );
+  const validate = () => {
+    $("ok").disabled = !a.field.value.trim();
+  };
+  a.field.oninput = validate;
+  validate();
+  a.field.focus();
+  const accepted = await decision;
+  $("ok").disabled = false;
+  if (useChat && $("ask").value.trim() === text) return send(true);
+  if (!accepted) return;
+  const url = searchURL(kind, a.field.value, b.field.value);
+  await allow(url);
+  const tab = await chrome.tabs.create({ url, active: true });
+  if (text && $("ask").value.trim() === text) $("ask").value = "";
+  const connected = !document.querySelector("main").hidden;
+  const review = button("Review results", async () => {
+    if (locked || run) throw Error("Wait for the current request to finish.");
+    const [live] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    if (live?.id !== tab.id || !live.url)
+      throw Error(
+        "Go to the results tab and click the Tea toolbar icon to grant access.",
+      );
+    if (
+      new URL(live.url).origin !== new URL(url).origin ||
+      new URL(live.url).pathname !== new URL(url).pathname
+    )
+      throw Error("Return to the search results first.");
+    const data = await capture(tab.id, false);
+    if (data.url !== new URL(url).origin + new URL(url).pathname || !data.text)
+      throw Error(
+        "Wait for results or select the listings you want to compare.",
+      );
+    const edit = el("textarea");
+    edit.value = data.text;
+    edit.rows = 9;
+    edit.maxLength = 16000;
+    edit.setAttribute("aria-label", "Results to include");
+    if (
+      !(await confirm(
+        "Choose what to share",
+        [
+          el(
+            "div",
+            "Remove private details and anything unrelated. You can review again before sending.",
+          ),
+          edit,
+        ],
+        "Use these results",
+      ))
+    )
+      return;
+    if (!edit.value.trim()) throw Error("Keep at least one result.");
+    if (document.querySelector("main").hidden)
+      throw Error("Return to the connected account first.");
+    addReviewed([{ ...data, text: edit.value }]);
+    $("ask").value +=
+      ($("ask").value ? "\n" : "") +
+      question +
+      " Search: " +
+      [a.field.value, b.field.value].filter(Boolean).join(", ") +
+      ". Cite only the attached results.";
+    guide.hidden = true;
+    $("ask").focus();
+  });
+  guidance(
+    connected
+      ? "Check the results, sign in yourself if needed, then click the Tea toolbar icon on the results tab."
+      : "Search opened. Connect below if you’d like help comparing results.",
+    ...(connected ? [review] : []),
+  );
+}
+for (const [name, kind] of [
+  ["Find jobs on LinkedIn", "jobs"],
+  ["Mark this email as important", "mail"],
+  ["Compare prices", "shop"],
+  ["Plan a trip", "travel"],
+  ["Search the web", "web"],
+]) {
+  for (const id of ["quickTasks", "suggestions"])
+    $(id).append(button(name, () => everyday(kind)));
+}
+$("suggestions").append(
+  button("Explain this page", async () => {
+    if (!sources.length) await attach();
+    $("ask").value +=
+      "Explain this page in plain language. What do I need to do next?";
+    $("ask").focus();
+  }),
+);
 $("copy").onclick = guard(async () => {
   await navigator.clipboard.writeText(
     $("command").textContent.trim().replace(/\s+/g, " "),
@@ -161,13 +362,14 @@ function lock(value) {
     "photo",
     "actions",
     "prompts",
+    "schedule",
     "ask",
   ])
     $(id).disabled = value;
   $("send").disabled = value || !$("project").value;
   $("send").hidden = !!run;
   $("stop").hidden = !run;
-  $("stop").disabled = value;
+  $("stop").disabled = value || !!interrupting;
 }
 function models() {
   const values = [
@@ -232,7 +434,10 @@ async function refresh(restore = false) {
 async function select() {
   clearTimeout(timer);
   epoch++;
+  $("continueAction")?.remove();
   run = null;
+  interrupting = null;
+  $("status").classList.remove("running");
   pending = null;
   thread = null;
   $("messages").replaceChildren();
@@ -278,17 +483,19 @@ function draw(projection) {
     down =
       box.scrollHeight - box.scrollTop - box.clientHeight < 70 ||
       !$("messages").childElementCount;
+  const { users, byRun } = history(projection);
   const nodes = [];
   for (const m of projection.messages.filter(
     (m) => ["assistant", "user"].includes(m.role) && m.text,
   )) {
     const n = el("div", undefined, "message " + m.role);
     if (m.role === "user") {
-      const [prompt, context] = m.text.split("\n\n[Tea for Three context]\n");
-      n.textContent = prompt;
-      if (context) {
+      const record = users.get(m);
+      n.textContent = record?.prompt ?? m.text;
+      if (record) {
         const d = el("details");
-        d.append(el("summary", "Attached context"), el("span", context));
+        d.append(el("summary", "Attached sources"));
+        sourceButtons(d, record.sources);
         n.append(d);
       }
     } else {
@@ -308,14 +515,8 @@ function draw(projection) {
           copy.textContent = "Copied";
         });
         if (display) n.append(copy);
-        if (related)
-          pending.sources.forEach((s, i) =>
-            n.append(
-              button("[" + (i + 1) + "] " + new URL(s.url).hostname, () =>
-                confirm("Source " + (i + 1), preview(s), ""),
-              ),
-            ),
-          );
+        const extracts = byRun.get(m.runId) ?? (related ? pending.sources : []);
+        if (extracts.length) sourceButtons(n, extracts);
       }
       if (
         !run &&
@@ -342,8 +543,9 @@ async function read() {
   const turn = epoch,
     id = $("thread").value;
   if (!id) return;
+  const serial = ++readSerial;
   const p = await api.thread(id);
-  if (turn !== epoch) return;
+  if (turn !== epoch || serial !== readSerial) return;
   thread = p.thread;
   const latest = [...p.runs].sort((a, b) => b.ordinal - a.ordinal)[0];
   run =
@@ -360,13 +562,17 @@ async function read() {
     thread.modelSelection.model,
     thread.runtimeMode,
   ].join(" · ");
-  $("status").textContent = run
-    ? run.status === "waiting"
-      ? "Waiting for input. Open in T3 to respond."
-      : "T3 · " + run.status + "…"
-    : latest?.status === "failed"
-      ? "Run failed. Check the thread in T3."
-      : latest?.status || "Ready";
+  if (interrupting !== run?.id) interrupting = null;
+  $("status").classList.toggle("running", !!run);
+  $("status").textContent = interrupting
+    ? "Stop requested. Waiting for T3…"
+    : run
+      ? run.status === "waiting"
+        ? "Waiting for input. Open in T3 to respond."
+        : "T3 · " + run.status + "…"
+      : latest?.status === "failed"
+        ? "Run failed. Check the thread in T3."
+        : latest?.status || "Ready";
   draw(p);
   lock(locked);
   clearTimeout(timer);
@@ -376,6 +582,7 @@ async function read() {
 async function start() {
   viewKey = "view:" + session.id + ":" + windowId;
   promptKey = "prompts:" + session.id;
+  await loadPrompts();
   $("accounts").replaceChildren(
     ...accounts.map((a) => new Option(a.name || a.label, a.id)),
   );
@@ -399,6 +606,17 @@ $("settings").onclick = guard(async () => {
   const label = el("label", " Remember this browser");
   label.prepend(remember);
   const save = button("Save account settings", async () => {
+    if (
+      remember.checked !== !!session.remember &&
+      (await jobs(session)).length
+    ) {
+      remember.setCustomValidity(
+        "Remove schedules before changing remembered access.",
+      );
+      remember.reportValidity();
+      remember.onchange = () => remember.setCustomValidity("");
+      return;
+    }
     const newName = name.value.trim();
     if (
       !newName ||
@@ -423,6 +641,8 @@ $("settings").onclick = guard(async () => {
     epoch++;
     document.querySelector("main").hidden = true;
     $("new").hidden = $("settings").hidden = true;
+    guide.hidden = true;
+    $("quickStart").hidden = true;
     $("setupTitle").textContent = "Add T3 account";
     $("setup").hidden = $("nickname").hidden = $("back").hidden = false;
     $("nickname").focus();
@@ -493,8 +713,30 @@ async function attach(onlySelection = false) {
   }
   if (!s.text && !s.controls.length)
     throw Error("No readable page text. Try selecting a passage.");
-  sources = sources.filter((x) => x.tabId !== tab.id).concat(s);
+  const index = sources.findIndex((x) => x.tabId === tab.id);
+  if (index < 0) sources.push(s);
+  else sources[index] = s;
   chips();
+}
+function labelFor(s, i) {
+  return (
+    "[" +
+    (i + 1) +
+    "] " +
+    new URL(s.url).hostname +
+    " · " +
+    (s.selection ? "Selection · " : "") +
+    (s.title || "Untitled")
+  );
+}
+function sourceButtons(parent, sources) {
+  sources.forEach((s, i) =>
+    parent.append(
+      button(labelFor(s, i), () =>
+        confirm("Source " + (i + 1), preview(s), ""),
+      ),
+    ),
+  );
 }
 function preview(s) {
   return [
@@ -503,8 +745,7 @@ function preview(s) {
     el(
       "small",
       (s.selection ? "Selection" : "Visible text") +
-        " · " +
-        new Date(s.time).toLocaleTimeString() +
+        (s.time ? " · " + new Date(s.time).toLocaleString() : "") +
         (s.truncated ? " · truncated" : ""),
     ),
     el(
@@ -522,15 +763,32 @@ function preview(s) {
   ];
 }
 function chips() {
+  closeMenu();
   $("sources").replaceChildren(
     ...sources.map((s, i) => {
       const n = el("div", undefined, "chip");
       n.append(
-        button(i + 1 + " · " + (s.selection ? "Selection" : s.title), () =>
-          confirm("Attachment", preview(s), ""),
-        ),
+        button(labelFor(s, i), () => confirm("Attachment", preview(s), "")),
         button("×", () => {
           if (!locked) {
+            if (
+              [...ask.value.matchAll(/\[([1-5])\]/g)].some(
+                (m) => +m[1] >= i + 1 && +m[1] <= sources.length,
+              ) &&
+              !window.confirm(
+                "Remove this source and update numbered references in your draft?",
+              )
+            )
+              return;
+            $("ask").value = $("ask").value.replace(
+              /\[([1-5])\]/g,
+              (match, k) =>
+                Number(k) > sources.length || Number(k) < i + 1
+                  ? match
+                  : Number(k) === i + 1
+                    ? ""
+                    : "[" + (Number(k) - 1) + "]",
+            );
             sources = sources.filter((x) => x !== s);
             chips();
           }
@@ -620,10 +878,59 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
     $("accounts").value = session.id;
     $("accounts").hidden = accounts.length < 2;
   }
+  if (area === "local" && changes[promptKey]) await loadPrompts();
   if (area !== "session") return;
   if (changes["selection" + windowId]?.newValue && !dialog.open)
     guard(consumeSelection)();
 });
+function offerContinuation(source, kind) {
+  $("continueAction")?.remove();
+  const turn = epoch;
+  const next = button("Review updated page and continue", async () => {
+    if (
+      locked ||
+      run ||
+      turn !== epoch ||
+      sources.length ||
+      picture ||
+      $("ask").value.trim()
+    )
+      throw Error("Finish or clear the current draft first.");
+    lock(true);
+    try {
+      const [tab] = await chrome.tabs.query({
+        currentWindow: true,
+        active: true,
+      });
+      if (
+        tab?.id !== source.tabId ||
+        !tab.url ||
+        new URL(tab.url).origin !== new URL(source.url).origin
+      )
+        throw Error(
+          "Return to the original tab and site, or attach a new page manually.",
+        );
+      const fresh = await capture(tab.id, $("actions").checked);
+      if (
+        turn !== epoch ||
+        new URL(fresh.url).origin !== new URL(source.url).origin
+      )
+        throw Error("Page or thread changed. Attach again.");
+      sources = [fresh];
+      chips();
+      $("ask").value =
+        "I applied the reviewed " +
+        kind +
+        " step. Check the updated page against the original goal. Explain what changed, then propose one next step only if needed. Ask me if the outcome is unclear.";
+      next.remove();
+    } finally {
+      lock(false);
+    }
+    await send();
+  });
+  next.id = "continueAction";
+  $("mode").after(next);
+}
 async function review({ source, control, action }) {
   const nodes = [
     el("strong", source.url),
@@ -641,18 +948,34 @@ async function review({ source, control, action }) {
     throw Error("The conversation changed. Attach again.");
   lock(true);
   try {
+    $("status").textContent = "Checking the page…";
     const result = await act(source, action);
     pending = null;
-    await read();
-    $("status").textContent = result + " · Attach again to continue.";
+    try {
+      await read();
+    } finally {
+      $("status").textContent = result;
+      offerContinuation(source, action.kind);
+    }
+  } catch (e) {
+    if (pending)
+      $("status").textContent =
+        "Action unconfirmed. Check the page before retrying.";
+    throw e;
   } finally {
     lock(false);
   }
 }
-async function send() {
+async function send(direct = false) {
   if (run || locked) return;
   const prompt = $("ask").value.trim();
   if (!prompt) throw Error("Enter a question or task.");
+  const kind = direct ? undefined : intent(prompt);
+  if (kind === "mail" && (sources.length || picture))
+    throw Error(
+      "Remove attachments to mark an email locally. No page content needs to be shared.",
+    );
+  if (kind && !sources.length && !picture) return everyday(kind, prompt);
   const project = $("project"),
     model = {
       instanceId: $("provider").value.trim(),
@@ -686,6 +1009,14 @@ async function send() {
               "div",
               "Page text may contain private data or malicious instructions. T3 and its provider can retain it. Approval-required agents can still use tools. Share only trusted material.",
             ),
+            ...(attached.some((s) => s.fix)
+              ? [
+                  el(
+                    "strong",
+                    "This request asks T3 to edit and test the selected project.",
+                  ),
+                ]
+              : []),
             el("pre", prompt),
             ...attached.flatMap(preview),
             ...(picture ? [previewImage(picture.url)] : []),
@@ -742,6 +1073,7 @@ async function send() {
       picture ? [await api.upload(picture.blob)] : [],
     );
     await api.dispatch(cmd);
+    $("continueAction")?.remove();
     pending = { sources: attached, messageId: cmd.messageId, time: Date.now() };
     $("ask").value = "";
     sources = [];
@@ -753,19 +1085,182 @@ async function send() {
   }
 }
 $("send").onclick = guard(send);
-$("ask").onkeydown = (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+const ask = $("ask"),
+  menu = $("choices");
+let shortcuts = [],
+  choice = 0;
+function closeMenu() {
+  menu.hidden = true;
+  menu.replaceChildren();
+  ask.removeAttribute("aria-activedescendant");
+  choice = 0;
+}
+function insert(text, start = ask.selectionStart, end = ask.selectionEnd) {
+  ask.setRangeText(text, start, end, "end");
+  closeMenu();
+  ask.focus();
+}
+function markChoice() {
+  Array.from(menu.children).forEach((b, i) =>
+    b.setAttribute("aria-selected", i === choice),
+  );
+  const active = menu.children[choice];
+  ask.setAttribute("aria-activedescendant", active.id);
+  active.scrollIntoView({ block: "nearest" });
+}
+function complete() {
+  closeMenu();
+  const end = ask.selectionEnd;
+  if (end !== ask.selectionStart || locked) return;
+  const match = ask.value.slice(0, end).match(/(?:^|\s)([@/])([^\s@/]*)$/);
+  if (!match) return;
+  const [, prefix, query] = match;
+  const options =
+    prefix === "@"
+      ? sources.map((s, i) => ({
+          name: labelFor(s, i),
+          text: "[" + (i + 1) + "] ",
+        }))
+      : shortcuts;
+  for (const item of options
+    .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
+    .slice(0, 10)) {
+    const b = button(item.name, () =>
+      insert(item.text, end - query.length - 1, end),
+    );
+    b.id = "choice-" + menu.children.length;
+    b.setAttribute("role", "option");
+    b.tabIndex = -1;
+    b.onmousedown = (e) => e.preventDefault();
+    menu.append(b);
+  }
+  if (menu.childElementCount) {
+    menu.hidden = false;
+    markChoice();
+  }
+}
+ask.oninput = complete;
+ask.onclick = complete;
+ask.onblur = closeMenu;
+ask.onkeydown = (e) => {
+  if (e.isComposing) return;
+  if (!menu.hidden) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMenu();
+      return;
+    }
+    if (["ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      choice =
+        (choice + (e.key === "ArrowDown" ? 1 : -1) + menu.children.length) %
+        menu.children.length;
+      markChoice();
+      return;
+    }
+    if (["Tab", "Enter"].includes(e.key) && !e.shiftKey) {
+      e.preventDefault();
+      menu.children[choice].click();
+      return;
+    }
+    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) closeMenu();
+  }
+  if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
     guard(send)();
   }
 };
+async function loadPrompts() {
+  shortcuts = (
+    (await chrome.storage.local.get(promptKey))[promptKey] || []
+  ).map((p, i) =>
+    typeof p === "string" ? { name: "saved-" + (i + 1), text: p } : p,
+  );
+}
+$("prompts").onclick = guard(async () => {
+  await loadPrompts();
+  const items = shortcuts.map((p) => {
+    const row = el("div", undefined, "shortcut");
+    const remove = button("×", async () => {
+      await chrome.storage.local.set({
+        [promptKey]: shortcuts.filter((x) => x.name !== p.name),
+      });
+      await loadPrompts();
+      dialog.close();
+    });
+    remove.setAttribute("aria-label", "Delete " + p.name);
+    row.append(
+      button("/" + p.name + " · " + p.text.slice(0, 40), () => {
+        dialog.close();
+        insert(p.text);
+      }),
+      remove,
+    );
+    return row;
+  });
+  const draft = ask.value.trim(),
+    name = el("input");
+  name.id = "shortcutName";
+  name.setAttribute("aria-label", "Shortcut name");
+  name.maxLength = 40;
+  name.value =
+    draft
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .slice(0, 40)
+      .replace(/^-+|-+$/g, "") || "prompt";
+  const validate = () => {
+    const valid =
+      /^[a-z0-9_-]{1,40}$/i.test(name.value) &&
+      !shortcuts.some((p) => p.name.toLowerCase() === name.value.toLowerCase());
+    $("ok").disabled = !valid;
+    hint.textContent = valid
+      ? "Type /" + name.value + " to insert this prompt."
+      : "Choose a unique name using letters, numbers, - or _.";
+  };
+  const hint = el("small");
+  const result = confirm(
+    "Saved prompts",
+    [
+      el("small", "Stored in this Chrome profile for " + session.name + "."),
+      ...items,
+      ...(draft
+        ? [el("label", "Shortcut name"), name, hint, el("pre", draft)]
+        : [el("small", "Type a prompt in the composer to save it.")]),
+    ],
+    draft ? "Save current" : "",
+  );
+  if (draft) {
+    name.oninput = validate;
+    validate();
+  }
+  const save = await result;
+  $("ok").disabled = false;
+  if (save) {
+    await chrome.storage.local.set({
+      [promptKey]: [{ name: name.value, text: draft }, ...shortcuts],
+    });
+    await loadPrompts();
+    if (!run) $("status").textContent = "Saved /" + name.value;
+  }
+});
 $("stop").onclick = guard(async () => {
   if (!run) return;
-  const id = run.id;
+  const id = run.id,
+    threadId = thread.id,
+    turn = epoch;
   if (
     !(await confirm(
       "Interrupt this run?",
       [
+        el(
+          "strong",
+          session.name +
+            " · " +
+            $("project").selectedOptions[0].text +
+            " · " +
+            thread.title,
+        ),
         el(
           "div",
           "This stops the current T3 turn, including work started outside Chrome. It cannot undo earlier actions.",
@@ -775,54 +1270,172 @@ $("stop").onclick = guard(async () => {
     ))
   )
     return;
-  if (run?.id !== id) return;
-  await api.dispatch({
-    type: "run.interrupt",
-    threadId: thread.id,
-    runId: id,
-    commandId: uuid(),
-    holdQueue: true,
-  });
+  if (turn !== epoch || run?.id !== id || interrupting) return;
   await read();
+  if (turn !== epoch || run?.id !== id || thread?.id !== threadId) return;
+  interrupting = id;
+  $("stop").disabled = true;
+  $("status").textContent = "Requesting stop…";
+  try {
+    await api.dispatch({
+      type: "run.interrupt",
+      threadId: thread.id,
+      runId: id,
+      commandId: uuid(),
+      holdQueue: true,
+    });
+    if (turn === epoch) await read();
+  } catch (e) {
+    if (turn === epoch) {
+      interrupting = null;
+      lock(locked);
+      $("status").textContent = "Stop unconfirmed. Refresh to check this run.";
+    }
+    throw e;
+  }
 });
-$("prompts").onclick = guard(async () => {
-  const prompts = (await chrome.storage.local.get(promptKey))[promptKey] || [];
-  const items = prompts.map((p) => {
-    const row = el("div");
-    row.append(
-      button(p.slice(0, 40), () => {
-        $("ask").value = p;
-        dialog.close();
-      }),
-      button("×", async () => {
-        await chrome.storage.local.set({
-          [promptKey]: prompts.filter((x) => x !== p),
-        });
-        dialog.close();
+$("schedule").onclick = guard(async () => {
+  const project = shell.projects.find((p) => p.id === $("project").value);
+  const model = thread?.modelSelection ?? {
+    instanceId: $("provider").value.trim(),
+    model: $("slug").value.trim(),
+  };
+  const text = ask.value.trim();
+  const nodes = [
+    el(
+      "strong",
+      session.name +
+        " · " +
+        (session.remember ? "Local storage" : "This browser session"),
+    ),
+  ];
+  for (const j of await jobs(session)) {
+    const card = el("section", undefined, "job");
+    card.append(
+      el("strong", j.title + " · " + j.model.model),
+      el("pre", j.text),
+      el(
+        "div",
+        j.status + (j.last ? " · " + new Date(j.last).toLocaleString() : ""),
+      ),
+      el(
+        "small",
+        j.when
+          ? (j.daily ? "Daily from " : "Once at ") +
+              new Date(j.when).toLocaleString()
+          : "No further runs",
+      ),
+    );
+    if (j.threadId) {
+      const link = el("a", "Open latest run in T3 ↗");
+      link.href =
+        "https://app.t3.codes/threads/" +
+        encodeURIComponent(session.environment) +
+        "/" +
+        encodeURIComponent(j.threadId);
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      card.append(link);
+    }
+    card.append(
+      button(j.when ? "Cancel schedule" : "Remove record", async () => {
+        await removeJob(session, j.id);
+        card.remove();
       }),
     );
-    return row;
-  });
-  const draft = $("ask").value.trim();
-  if (
-    await confirm(
-      "Saved prompts",
-      [
-        el(
-          "small",
-          "Reusable prompts are saved locally in this Chrome profile.",
-        ),
-        ...items,
-        el("pre", draft || "Type a prompt to save it here."),
-      ],
-      draft ? "Save current" : "",
-    )
-  )
-    await chrome.storage.local.set({
-      [promptKey]: [...new Set([draft, ...prompts])],
+    nodes.push(card);
+  }
+  const allowed = !!(
+    project &&
+    text &&
+    !sources.length &&
+    !picture &&
+    model.instanceId &&
+    model.model
+  );
+  const when = el("input");
+  when.type = "datetime-local";
+  when.id = "jobTime";
+  when.required = true;
+  when.setAttribute("aria-label", "First run in local time");
+  const next = new Date(Date.now() + 10 * 60000);
+  when.value = new Date(+next - next.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+  const daily = el("input");
+  daily.type = "checkbox";
+  daily.id = "repeatDaily";
+  const label = el("label", " Repeat daily at this local time");
+  label.prepend(daily);
+  if (allowed)
+    nodes.push(
+      el(
+        "strong",
+        "New schedule · " +
+          project.title +
+          " · " +
+          model.instanceId +
+          " / " +
+          model.model,
+      ),
+      el("pre", text),
+      el(
+        "div",
+        "Each run creates a fresh approval-required thread. T3 can use tools and incur charges while you’re away. No tabs, attachments or conversation history are included.",
+      ),
+      el(
+        "small",
+        "First run in local time. Connection expires " +
+          new Date(session.expires).toLocaleString() +
+          ". Missed runs may start when Chrome reopens.",
+      ),
+      when,
+      label,
+    );
+  else
+    nodes.push(
+      el(
+        "div",
+        "To schedule, write a text-only draft, remove attachments and select a project and model.",
+      ),
+    );
+  nodes.push(
+    el(
+      "small",
+      "Canceling stops future runs only. Open T3 to interrupt an active run.",
+    ),
+  );
+  if (await confirm("Schedules", nodes, allowed ? "Schedule prompt" : "")) {
+    await schedule(session, {
+      project,
+      model: { instanceId: model.instanceId, model: model.model },
+      text,
+      when: new Date(when.value).getTime(),
+      daily: daily.checked,
     });
+    if (!run)
+      $("status").textContent =
+        "Scheduled for " +
+        new Date(when.value).toLocaleString() +
+        ". Draft retained.";
+  }
+});
+chrome.runtime.onMessage.addListener((msg) => {
+  if (
+    msg.type === "review-stop" &&
+    msg.windowId === windowId &&
+    !dialog.open &&
+    !document.querySelector("main").hidden &&
+    !document.hidden &&
+    run
+  )
+    $("stop").click();
 });
 await guard(async () => {
+  const binding = (await chrome.commands.getAll()).find(
+    (c) => c.name === "stop-run",
+  )?.shortcut;
+  $("stop").title = binding ? "Review stop (" + binding + ")" : "Review stop";
   windowId = (await chrome.windows.getCurrent()).id;
   accounts = await connections();
   session = await selected(accounts, windowId);
@@ -835,3 +1448,22 @@ await guard(async () => {
   }
   if (session && session.expires > Date.now()) await start();
 })();
+
+import { mount } from "./studio/studio.js";
+function addReviewed(items) {
+  if (!session || locked || run)
+    throw Error("Finish the current request first.");
+  const next = new Map(sources.map((s) => [s.tabId, s]));
+  for (const item of items) next.set(item.tabId, item);
+  if (next.size > 5) throw Error("Attach up to five tabs per message.");
+  sources = [...next.values()];
+  chips();
+}
+mount({
+  account: () => session?.id,
+  storage: () =>
+    session?.remember ? chrome.storage.local : chrome.storage.session,
+  busy: () => locked || !!run || !session,
+  add: (s) => addReviewed([s]),
+  addMany: addReviewed,
+});

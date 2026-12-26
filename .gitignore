@@ -6,3 +6,5 @@ node_modules/
 *.crx
 updates.xml
 SHA256SUMS
+
+*.zip.verified

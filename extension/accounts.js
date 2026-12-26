@@ -1,3 +1,4 @@
+import { jobs, removeJob } from "./schedules.js";
 // Only extension pages may read persisted tokens. No Chrome sync storage.
 const local = chrome.storage.local,
   memory = chrome.storage.session;
@@ -24,12 +25,28 @@ export async function connections() {
   return accounts;
 }
 export async function storeAccount(account) {
+  const previous = (await connections()).find((a) => a.id === account.id);
+  if (
+    previous &&
+    previous.remember !== account.remember &&
+    (await jobs(previous)).length
+  )
+    throw Error(
+      "Remove schedules before changing how long this connection is remembered.",
+    );
   const key = prefix + account.id;
   const [dest, other] = account.remember ? [local, memory] : [memory, local];
   await dest.set({ [key]: account });
   await other.remove(key);
 }
 export async function forget(account) {
+  for (const j of await jobs(account)) await removeJob(account, j.id);
+  for (const db of [memory, local]) {
+    const keys = Object.keys(await db.get(null)).filter((k) =>
+      k.startsWith("studio:" + account.id + ":"),
+    );
+    await db.remove(keys);
+  }
   await Promise.all([
     memory.remove(prefix + account.id),
     local.remove([prefix + account.id, "prompts:" + account.id]),

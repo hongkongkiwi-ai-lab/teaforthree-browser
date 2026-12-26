@@ -1,5 +1,6 @@
+import { allow } from "./rules.js";
 // Runs in Chrome's isolated world. Keep every dependency inside the function.
-export function inspectPage(request) {
+export async function inspectPage(request) {
   if (!/^https?:$/.test(location.protocol))
     throw Error("Choose a regular web page.");
   const editable =
@@ -98,14 +99,17 @@ export function inspectPage(request) {
     const el = current.el;
     if (request.kind === "highlight") {
       el.scrollIntoView({ block: "center", behavior: "smooth" });
-      el.animate(
+      const animation = el.animate(
         [
           { outline: "4px solid #7354ee", outlineOffset: "4px" },
           { outline: "4px solid transparent", outlineOffset: "10px" },
         ],
         { duration: 3500 },
       );
-      return "Highlighted";
+      await animation.ready;
+      return el.isConnected && animation.playState === "running"
+        ? "Highlight started"
+        : "Highlight unconfirmed";
     }
     globalThis.__teaforthree.delete(request.key);
     if (
@@ -124,9 +128,10 @@ export function inspectPage(request) {
         request.value,
       );
       el.dispatchEvent(new Event("input", { bubbles: true }));
-      return el.value === request.value
-        ? "Inserted"
-        : "Check the field on the page";
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return el.isConnected && el.value === request.value
+        ? "Verified the field contains the proposed text"
+        : "Field changed or disappeared. Insertion unconfirmed";
     }
     if (
       request.kind === "click" &&
@@ -138,8 +143,27 @@ export function inspectPage(request) {
         (!current.info.to || el.hasAttribute("download"))
       )
         throw Error("Unsupported link.");
+      const before = location.href;
+      const state = () =>
+        JSON.stringify([
+          el.innerText,
+          el.disabled,
+          el.getAttribute("aria-expanded"),
+          el.getAttribute("aria-pressed"),
+          el.getAttribute("aria-checked"),
+        ]);
+      const initial = state();
       el.click();
-      return "Click dispatched. Verify the result on the page.";
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      const change =
+        location.href !== before
+          ? "URL changed"
+          : !el.isConnected
+            ? "Control disappeared"
+            : state() !== initial
+              ? "Control changed"
+              : "No control change detected";
+      return "Click dispatched. " + change + ". Verify the outcome on the page";
     }
     throw Error("Unsupported action or field already contains text.");
   }
@@ -208,6 +232,9 @@ export function inspectPage(request) {
 }
 
 export async function capture(tabId, actions, onlySelection = false) {
+  const tab = await chrome.tabs.get(tabId);
+  if (!tab.url) throw Error("Grant site permission first.");
+  await allow(tab.url, actions);
   const key = crypto.randomUUID();
   const [frame] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -225,6 +252,7 @@ export async function capture(tabId, actions, onlySelection = false) {
   };
 }
 export async function act(source, action) {
+  await allow(source.url, true);
   if (Date.now() - source.time > 300000)
     throw Error("Page attachment expired. Attach again.");
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

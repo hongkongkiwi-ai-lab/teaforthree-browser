@@ -19,7 +19,21 @@
     </header>
     <section id="setup">
       <img class="brew" src="brew.svg" alt="" />
-      <div class="kicker">LOCAL CONNECTION</div>
+      <div id="quickStart">
+        <h1>What can I help with?</h1>
+        <p>Try a quick task without connecting an account.</p>
+        <form id="localTask">
+          <input
+            aria-label="Quick request"
+            placeholder="Find design jobs in London"
+            maxlength="300"
+            required
+          /><button class="primary">Go</button>
+        </form>
+        <div id="quickTasks"></div>
+        <hr />
+      </div>
+      <div class="kicker">FOR CHAT AND SUMMARIES</div>
       <h1 id="setupTitle">Connect to T3 Code</h1>
       <p>
         An independent sidebar for T3 Code. Unofficial and unaffiliated with T3
@@ -67,6 +81,7 @@
       </p>
       <button id="back" hidden>Back to account</button>
     </section>
+    <div id="guide" hidden role="status"></div>
     <main hidden>
       <select id="accounts" aria-label="T3 account" hidden></select>
       <div class="toolbar">
@@ -96,8 +111,8 @@
         <div id="empty">
           <img class="brew" src="brew.svg" alt="" />
           <div class="kicker">NEW CONVERSATION</div>
-          <h1>What are you working on?</h1>
-          <p>Ask T3 directly or attach a tab to give it context.</p>
+          <h1>What can I help with?</h1>
+          <p>Ask in your own words, or try one of these tasks.</p>
           <div id="suggestions"></div>
         </div>
         <div id="messages"></div>
@@ -105,11 +120,19 @@
       <div id="status" role="status"></div>
       <div id="sources"></div>
       <div id="composer">
+        <div
+          id="choices"
+          role="listbox"
+          aria-label="Insert into message"
+          hidden
+        ></div>
         <textarea
           id="ask"
           rows="3"
           aria-label="Message"
-          placeholder="Ask T3…"
+          aria-controls="choices"
+          aria-autocomplete="list"
+          placeholder="Ask T3…  @ sources  / prompts"
         ></textarea>
         <div class="tools">
           <button
@@ -153,7 +176,9 @@
           </button>
         </div>
       </div>
-      <footer>Page content is shared only after review.</footer>
+      <footer>
+        <button id="schedule">Schedules</button> · Page sharing requires review.
+      </footer>
     </main>
     <div id="error" role="alert" hidden></div>
     <dialog>

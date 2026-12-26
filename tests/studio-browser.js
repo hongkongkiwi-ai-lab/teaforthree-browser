@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+export async function studioChecks(panel, page) {
+  const click = (name) =>
+    panel.getByRole("button", { name, exact: true }).click();
+  const tools = async (name) => {
+    await click("Tools");
+    await click(name);
+  };
+  const close = () =>
+    panel
+      .locator("#studio")
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+  await tools("Full page");
+  const excerpt = panel.getByPlaceholder("Review or redact text");
+  assert.match(await excerpt.inputValue(), /Visible project brief/);
+  assert.doesNotMatch(
+    await excerpt.inputValue(),
+    /Private draft|SECRET|Not for sharing/,
+  );
+  await excerpt.fill("Reviewed only");
+  await click("Attach reviewed section");
+  await panel.click(".chip button");
+  assert.match(await panel.innerText("#detail"), /Reviewed only/);
+  await panel.click("#cancel");
+  await click("Pick");
+  await page.waitForSelector("html > div");
+  await page.click("p");
+  await panel.getByPlaceholder("Font px").fill("28");
+  await click("Preview style");
+  await page.waitForFunction(
+    () => document.querySelector("p").style.fontSize === "28px",
+  );
+  await click("Undo");
+  await page.waitForFunction(() => !document.querySelector("p").style.fontSize);
+  await close();
+  await tools("Prepare form");
+  assert.doesNotMatch(await panel.innerText("#studio"), /Password/);
+  await panel.getByPlaceholder("New value").fill("Alice");
+  await click("Review changes");
+  await page.fill("input:first-of-type", "Changed");
+  await click("Apply 1 changes");
+  await panel.waitForSelector('#notice:text("Form changed")');
+  assert.equal(await page.inputValue("input:first-of-type"), "Changed");
+  await page.fill("input:first-of-type", "");
+  await close();
+  await tools("Record or replay");
+  panel.once("dialog", (d) => d.accept());
+  await click("Record clicks");
+  await panel.waitForSelector("#tea-bar .live");
+  await page.click("button");
+  await click("● Recording");
+  await click("Finish recording");
+  await panel.getByPlaceholder("Workflow name").fill("Sample");
+  await click("Save workflow");
+  await click("Sample · 1 steps");
+  await page.evaluate(
+    () => (document.querySelector("button").textContent = "Save"),
+  );
+  await click("Start reviewed replay");
+  await panel.waitForSelector('#studio:has-text("Apply this click")');
+  await page.evaluate(
+    () => (document.querySelector("button").textContent = "Changed"),
+  );
+  await click("Apply this click");
+  await panel.waitForSelector('#studio:has-text("Outcome uncertain")');
+  assert.equal(await page.innerText("button"), "Changed");
+  await page.evaluate(
+    () => (document.querySelector("button").textContent = "Save"),
+  );
+  await close();
+  await tools("Record or replay");
+  await click("Sample · 1 steps");
+  await click("Start reviewed replay");
+  await click("Pause");
+  await click("● Workflow");
+  await click("Resume workflow");
+  await click("Apply this click");
+  await click("Yes, continue");
+  assert.equal(await page.innerText("button"), "Saved");
+  await page.evaluate(
+    () => (document.querySelector("button").textContent = "Save"),
+  );
+  await close();
+  await tools("Prepare form");
+  await panel.getByPlaceholder("New value").fill("Alice");
+  await click("Review changes");
+  await click("Apply 1 changes");
+  await panel.waitForSelector('#studio:has-text("Name: set")');
+  assert.equal(await page.inputValue("input:first-of-type"), "Alice");
+  await page.fill("input:first-of-type", "");
+  await close();
+  await page.evaluate(() => {
+    const table = document.createElement("table");
+    table.innerHTML =
+      "<caption>Products</caption><tr><td>=1</td><td>Sample</td></tr>";
+    document.body.append(table);
+  });
+  await tools("Tables → CSV");
+  await click("Products · 1/1 rows");
+  await click("Review for T3");
+  assert.equal(await excerpt.inputValue(), `"'=1","Sample"`);
+  await close();
+  await page.evaluate(() => document.querySelector("table").remove());
+  await page.evaluate(() => {
+    const t = document.createElement("table");
+    t.innerHTML =
+      "<caption>Totals</caption><tr><th>City</th><th>Count</th></tr><tr><td>Osaka</td><td>5</td></tr>";
+    document.body.append(t);
+  });
+  await tools("Tables → CSV");
+  await click("Totals · 2/2 rows");
+  await click("Chart a column");
+  await click("Count");
+  assert.equal(await panel.locator("#studio meter").getAttribute("value"), "5");
+  await close();
+  await page.evaluate(() => document.querySelector("table").remove());
+  await tools("Files and exports");
+  await panel.getByLabel("Choose document").setInputFiles({
+    name: "notes.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("Draft text"),
+  });
+  await click("Insert in draft");
+  assert.match(await panel.inputValue("#ask"), /Draft text/);
+  await panel.fill("#ask", "");
+  await tools("Diagnostics");
+  assert.match(
+    await panel.getByPlaceholder("Review diagnostic data").inputValue(),
+    /brokenImages/,
+  );
+  await close();
+  console.log(
+    "Pass: extraction, redaction, picker, CSS undo, stale form, workflow replay guard and diagnostics.",
+  );
+}
+
+export async function checkSlides(panel) {
+  const click = (name) =>
+    panel.getByRole("button", { name, exact: true }).click();
+  await click("Tools");
+  await click("Files and exports");
+  await click("Make slides");
+  await panel
+    .getByPlaceholder("Slide text")
+    .fill("First\n<script>bad()</script>\n---\nSecond\nDone");
+  const [download] = await Promise.all([
+    panel.waitForEvent("download"),
+    click("Save HTML slides"),
+  ]);
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(await download.path(), "utf8");
+  assert.equal(html.match(/<section>/g).length, 2);
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok(!html.includes("<script>"));
+  await panel
+    .locator("#studio")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+}

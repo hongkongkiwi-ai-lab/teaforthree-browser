@@ -6,7 +6,16 @@
 
 <img src="docs/sidebar.png" width="300" alt="Tea for Three open in the test project, showing page and comparison prompts" align="right">
 
-A standalone Chrome side panel for the T3 Code server running on this computer. Version 0.2.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+A standalone Chrome side panel for the T3 Code server running on this computer. Version 0.4.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+
+## Start with an everyday task
+
+Open the teacup and type a request or choose a task. Quick searches and the Gmail action work without connecting T3. The input recognizes a limited set of English requests. Use the named buttons if your phrasing is unfamiliar.
+
+- **“Find design jobs in London.”** Check the role and location, then choose **Search LinkedIn**. Sign in on the site yourself if needed. With T3 connected, click the teacup on the results page and choose **Review results**. Edit the visible text before asking for a shortlist. You decide whether to apply.
+- **“Can you mark this email as important?”** Open one conversation in Gmail on the web, then click the teacup on that tab. Check the subject before you confirm. Tea looks for an English importance control and checks its state afterward. It never substitutes a star, sends a reply or shares the message body with T3. If Gmail hides the marker or the layout differs, use Gmail’s own controls.
+- **“Compare prices for headphones”** or **“Plan a trip to Kyoto.”** Edit the terms before opening Google Shopping or Google Search. When connected, choose **Ask T3 instead** to send your original question to the selected chat.
+- **“Explain this page.”** After pairing, open the page, click the teacup, and choose **Explain this page**. Check the attached excerpt and send it when ready.
 
 ## Install with Extainium
 
@@ -19,7 +28,7 @@ On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-
 
 ## Install unpacked and pair on macOS
 
-1. Unzip [teaforthree-0.2.0.zip](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/releases/download/v0.2.0/teaforthree-0.2.0.zip) into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
+1. Unzip [teaforthree-0.4.0.zip](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/releases/download/v0.4.0/teaforthree-0.4.0.zip) into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Pin **Tea for Three** in the Extensions menu. Open an ordinary web page and click the green teacup icon.
 4. With T3 Code running, run this command in Terminal.
@@ -47,6 +56,35 @@ The default session ends on browser restart, extension reload or expiry. Remembe
 - **Review a browser step.** Turn on **Controls** before attaching a page with no selection. Ask “Highlight the export button.” A supported proposal offers **Review** and then **Apply**. Return to the original tab first. Reattach after navigation or changes. Clicks can submit forms and typing can autosave.
 - **Resume work.** Use the conversation dropdown or start a new thread with **＋**. Save reusable prompts with **/**. Use **Stop** to request a T3 run interruption. Respond to provider approvals and questions in T3.
 
+## Browser tools in 0.4.0
+
+Click the teacup on a web page. The domain in the sidebar opens the full-page reader. **Pick** inspects the next element you click. **Tools** opens the remaining controls.
+
+- **Read and compare** extracts up to 200,000 characters from the loaded page or article. Choose a section, redact the text, then attach it. Save a local baseline to compare added and removed lines. Reordering and repeated lines are ignored. **Tables** exports HTML tables as CSV and turns up to 40 labeled numeric rows into an offline HTML chart.
+- **Choose tabs** lets you attach up to five tabs, group tabs, review duplicates or open a background tab in your current Chrome profile. Duplicate URLs can contain different unsaved drafts. Reopening only restores the URL.
+- **Inspect element** reports layout and styles. Try a temporary change for 30 seconds or undo it. **Draft bug report** prepares a message for the selected T3 project. **Diagnostics** samples resource timing, available status codes, page structure and observable error events. Opt in to watch console errors and failed fetch or XHR status for 60 seconds. It cannot retrieve a complete DevTools console or network log. Review the report for private details. **Fix in T3** combines evidence with an expected text check. After loading the change on the original tab, choose **Tools → Check my fix** to see if the selected element contains that text. This check lasts only while the panel stays open.
+- **Prepare form** previews local field updates. Pages may autosave. Review each value and never enter secrets. After applying a T3 action, choose **Review updated page and continue** to bring fresh context back to the same conversation. Each message and action needs your approval.
+- **Record or replay** records up to 20 labeled clicks for two minutes in one document. Choose **Record clicks and field names** to include ordinary standalone text and search fields. Only labels and field types are saved. Supply fresh values during replay. Form controls are excluded. Use the on-page **Pause** and **Take over** controls to pause or end replay. Review the labels and paths before saving. Replay checks the target and asks for each click and its outcome. Exported Patchright drafts can trigger real actions when run. Review the script and add assertions before using it in a test environment.
+- **Demo GIF** assembles up to 12 manually approved frames in memory using [gifenc 1.0.3](extension/studio/gifenc-LICENSE.md). **Files and exports** loads a reviewed text excerpt or saves the latest rendered answer as Markdown, an HTML document or an editable slide draft for offline HTML export.
+- **Site access** lets you block page access, allow reading only or review individual changes per hostname across connections. It also manages optional Chrome permissions. Tab titles, tab grouping, history search, schedule notifications and persistent access to individual websites are opt-in. History access covers the full profile even though searches cover seven days. Chrome grants apply across connections. Notifications report submission or delivery trouble. Check T3 for results.
+- Baselines and recordings are scoped to the current connection and follow its storage lifetime. Clear them under **Site access**. Disconnecting removes both. Files, exports, screenshots and existing T3 messages may contain private information.
+
+## Sources, shortcuts and schedules
+
+- Type **@** after attaching tabs. Filter by title or site, use the arrow keys, then press Enter or Tab to insert a numbered reference. Escape dismisses suggestions. Reattaching the same tab replaces its extract in place. Removing a source can renumber bracketed references after confirmation.
+- Open **Attached sources** on a previous message or select a source below its answer. These are snapshots from that turn, including after the tab closes. T3 must still return the original message. A snapshot cannot authorize another action.
+- Write a reusable prompt, click **/** and give it a unique name. Type **/name** to insert it at the cursor. Old saved prompts receive numbered names. **Investigate a bug** starts a report with expected behavior, observed behavior and reproduction steps.
+- With the panel visible, **Alt+Shift+X** (Option+Shift+X on Mac) opens the stop confirmation for the current run. If the shortcut is unavailable, set it in Chrome’s extension shortcuts. Tea checks the run again before interrupting. Wait for the final T3 status.
+- After Apply, Tea checks the field value or reports a change in the clicked control or URL. A change alone cannot confirm a submission. Verify the result on the page, particularly after navigation.
+
+### Schedule a T3 task
+
+Write a text-only draft and choose **Schedules**. Review the account, project, provider, model and prompt. Choose a future local time, optionally repeat daily and click **Schedule prompt**. The draft stays in place. Each occurrence starts a fresh approval-required conversation. The agent can use tools, spend provider credits and wait for approval. Tea does not automatically attach tabs, capture screenshots or apply browser actions. The new Chrome permission is `alarms`.
+
+Schedules follow the connection’s storage lifetime. Remembered schedules store the prompt locally. Session schedules end with the browser session. Chrome can delay alarms while asleep or closed. When Chrome resumes, Tea attempts one missed occurrence. T3 must be reachable with a valid connection. A failed delivery or unresolved previous run pauses repetition. Check the latest thread before scheduling again.
+
+Open **Schedules** again for submission status, the latest thread link and cancellation. Cancellation prevents future submissions. Interrupt active tasks separately. Remove all schedules and records before changing remembered access. Disconnecting clears this account’s schedules.
+
 ## Boundaries and troubleshooting
 
 - The extension uses T3's local token exchange, authenticated HTTP snapshots and ticketed WebSocket commands. It only requests orchestration read and operate scopes, which still allow access across projects and threads. No extra HTTP server is installed. T3 updates can change the protocol.
@@ -54,7 +92,9 @@ The default session ends on browser restart, extension reload or expiry. Remembe
 - Page text extraction excludes ordinary form values and strips URL queries and fragments. It can still include sensitive text, titles, paths and control labels. Screenshots contain visible pixels. Saved prompts persist locally. No continuous browsing history collection or background page monitoring.
 - If a page cannot be attached, click the toolbar icon on that tab again. Internal Chrome pages, some protected sites, nested frames, closed shadow roots, canvas editors and PDF viewers may be inaccessible. Text capture is limited to 16,000 characters per page. Image upload supports one image per message, up to 10 MB after conversion.
 - Actions depend on the model returning a valid proposal for a visible control. A changed or expired target requires fresh context. Site event handlers may reject simulated clicks or fills. Check the page before retrying. If message delivery is uncertain, refresh the thread first.
-- This release handles one reviewed browser step at a time. It does not expose a browser profile to other agents, run unattended workflows, schedule tasks, or support remote T3 Connect servers. See the [roadmap](PLAN.md) and [use cases](docs/use-cases.md).
+- This release handles one reviewed browser step at a time. It does not expose a browser profile to other agents, run unattended page actions or support remote T3 Connect servers. See the [roadmap](PLAN.md) and [use cases](docs/use-cases.md).
+
+[Browser feature review and release priorities](docs/browser-feature-audit.md) covers 70 capabilities, including a test target for each of the 64 original scenarios.
 
 ## Development and verification
 
@@ -66,7 +106,7 @@ npx patchright install chromium
 npm run verify
 ```
 
-The verifier creates the ZIP, extracts it to a temporary folder, runs unit tests and loads the packaged extension into isolated headless Chromium. The browser suite uses local HTML and a simulated server. The integration suite starts a disposable T3 server on loopback port 43874, with a temporary home and a deterministic local provider. It exercises pairing, an image upload, two turns and conversation restoration. Tests open the panel document directly. Chrome toolbar gestures, native side-panel placement and responses from a paid model are outside this check.
+The verifier creates the ZIP, extracts it to a temporary folder, runs unit tests and loads the packaged extension into isolated headless Chromium. The browser suite uses local HTML and a simulated server. The integration suite starts a disposable T3 server on a temporary loopback port, with a temporary home and a deterministic local provider. It exercises pairing, an image upload, two turns, restored source previews and an alarm-triggered task in a separate thread. Tests open the panel document directly. Chrome toolbar gestures, native side-panel placement and responses from a paid model are outside this check.
 
 
 ## Releases and licensing

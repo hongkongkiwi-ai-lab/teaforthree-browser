@@ -1,5 +1,7 @@
 # What would you ask T3 to do while browsing?
 
+[Browser feature review and release priorities](browser-feature-audit.md) covers 70 capabilities, including a test target for each of the 64 original scenarios.
+
 The two entry points should work together. Start in a webpage and bring a problem to T3, or start with a T3 task and grant it access to particular tabs. A small question should never require setting up an automation.
 
 ## Evidence and scope

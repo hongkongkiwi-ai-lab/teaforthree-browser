@@ -1,3 +1,4 @@
+import { allow } from "./rules.js";
 export async function screenshot() {
   const [before] = await chrome.tabs.query({
     active: true,
@@ -5,6 +6,7 @@ export async function screenshot() {
   });
   if (!before?.url || !/^https?:/.test(before.url))
     throw Error("Grant this web tab using the toolbar icon first.");
+  await allow(before.url);
   const data = await chrome.tabs.captureVisibleTab(before.windowId, {
     format: "png",
   });

@@ -14,6 +14,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
+import { createServer } from "node:net";
+import { once } from "node:events";
 const root = mkdtempSync(join(tmpdir(), "teaforthree-test-"));
 const cli = execFileSync("/usr/bin/which", ["t3"], { encoding: "utf8" }).trim();
 const data = join(root, "data"),
@@ -48,9 +50,15 @@ try {
       },
     }),
   );
+  const probe = createServer();
+  probe.listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = String(probe.address().port);
+  probe.close();
+  await once(probe, "close");
   server = spawn(
     cli,
-    ["serve", "--host", "127.0.0.1", "--port", "43874", "--base-dir", data],
+    ["serve", "--host", "127.0.0.1", "--port", port, "--base-dir", data],
     { env, stdio: "ignore", cwd: root },
   );
   server.on("error", () => {});
@@ -67,8 +75,10 @@ try {
   assert(
     state &&
       state.pid === server.pid &&
-      state.origin === "http://127.0.0.1:43874",
-    "Cannot start isolated T3 server. Check the desktop CLI and port 43874.",
+      state.origin === "http://127.0.0.1:" + port,
+    "Cannot start isolated T3 server. Check the desktop CLI and local port " +
+      port +
+      ".",
   );
   const execute = (...args) =>
     execFileSync(cli, [...args, "--base-dir", data], {
@@ -89,6 +99,7 @@ try {
     ),
     { mode: 0o600 },
   );
+  process.env.SIDECAR_MOCK_ORIGIN = state.origin;
   process.env.SIDECAR_MOCK_PAIR = pair;
   await import("./roundtrip.js");
   assert.match(readFileSync(join(root, "calls"), "utf8"), /turn\/start/);
