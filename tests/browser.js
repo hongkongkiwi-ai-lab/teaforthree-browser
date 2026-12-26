@@ -311,9 +311,11 @@ try {
   await panel.fill("#ask", "Click save again");
   await panel.click("#send");
   await panel.click("#ok");
+  // The rejected first action is still visible until the next reply arrives.
+  await panel.locator(".user").filter({hasText:"Click save again"}).waitFor();
   // Polling can redraw this control between animation frames in a background tab.
   // Exercise keyboard approval here, keeping pointer approval in the first scenario.
-  await panel.getByRole("button", { name: "Review click", exact: true }).press("Enter");
+  await panel.locator(".assistant").last().getByRole("button", { name: "Review click", exact: true }).press("Enter");
   await panel.click("#ok");
   await panel.waitForFunction(() =>
     document.querySelector("#status").textContent.includes("Control changed"),
