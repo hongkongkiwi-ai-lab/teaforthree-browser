@@ -1,3 +1,13 @@
+import {
+  connections,
+  storeAccount,
+  forget,
+  selected,
+  activate,
+} from "./accounts.js";
+let accounts = [],
+  viewKey,
+  promptKey;
 import { screenshot, crop, previewImage, readImage } from "./images.js";
 let picture;
 import { client, pair, createThread, message, uuid } from "./t3.js";
@@ -38,7 +48,9 @@ function confirm(title, nodes, ok = "Continue") {
   $("ok").hidden = !ok;
   $("cancel").textContent = ok ? "Cancel" : "Close";
   return new Promise((resolve) => {
-    dialog.onclose = () => resolve(dialog.returnValue === "yes");
+    dialog.onclose = () => {
+      if (!dialog.open) resolve(dialog.returnValue === "yes");
+    };
     $("ok").onclick = () => dialog.close("yes");
     $("cancel").onclick = () => dialog.close("no");
     dialog.returnValue = "no";
@@ -77,25 +89,67 @@ $("copy").onclick = guard(async () => {
     $("command").textContent.trim().replace(/\s+/g, " "),
   );
   $("copy").textContent = "Copied";
+  $("link").focus();
 });
-$("connect").onsubmit = (event) => {
+$("link").onpaste = (event) => {
+  const text = event.clipboardData.getData("text/plain");
+  if (!text) return;
   event.preventDefault();
-  guard(async () => {
-    const input = $("link").value;
-    $("link").value = "";
-    $("connect").lastElementChild.disabled = true;
-    try {
-      session = await pair(input);
-      await chrome.storage.session.set({ session });
-      await start();
-    } finally {
-      $("connect").lastElementChild.disabled = false;
-    }
-  })();
+  connect(text);
 };
+$("connect").onsubmit = (e) => {
+  e.preventDefault();
+  connect($("link").value);
+};
+const connect = (raw) => guard(() => connectAccount(raw))();
+async function connectAccount(raw) {
+  const submit = $("connect").lastElementChild;
+  if (submit.disabled) return;
+  submit.disabled = true;
+  submit.textContent = "Connecting…";
+  $("link").value = "";
+  try {
+    const fresh = await pair(raw);
+    const requested = $("nickname").value.trim();
+    const base = requested || fresh.label || fresh.origin;
+    let name = base,
+      i = 2;
+    while (accounts.some((a) => a.name === name))
+      name = base + " (" + i++ + ")";
+    const account = {
+      ...fresh,
+      id: uuid(),
+      name,
+      remember: $("remember").checked,
+    };
+    await storeAccount(account);
+    await activate(account, windowId);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = "Connect to T3";
+  }
+}
+$("back").onclick = () => location.reload();
+$("accounts").onchange = guard(async () => {
+  const target = accounts.find((a) => a.id === $("accounts").value);
+  $("accounts").value = session.id;
+  if (target && target.id !== session.id && (await canLeave()))
+    await activate(target, windowId);
+});
+async function canLeave() {
+  return (
+    (!$("ask").value.trim() && !sources.length && !picture) ||
+    (await confirm(
+      "Discard unsent draft?",
+      [el("div", "Switching accounts clears this draft and its attachments.")],
+      "Discard",
+    ))
+  );
+}
 function lock(value) {
   locked = value;
   for (const id of [
+    "accounts",
     "project",
     "thread",
     "new",
@@ -152,7 +206,7 @@ async function refresh(restore = false) {
       id = $("thread").value;
     shell = await api.shell();
     const saved = restore
-      ? (await chrome.storage.session.get("view" + windowId))["view" + windowId]
+      ? (await chrome.storage.session.get(viewKey))[viewKey]
       : null;
     $("project").replaceChildren(
       ...shell.projects
@@ -194,7 +248,7 @@ async function select() {
     "/" +
     encodeURIComponent(id);
   await chrome.storage.session.set({
-    ["view" + windowId]: {
+    [viewKey]: {
       project: $("project").value,
       id,
       environment: session.environment,
@@ -320,6 +374,13 @@ async function read() {
     timer = setTimeout(guard(read), 1600);
 }
 async function start() {
+  viewKey = "view:" + session.id + ":" + windowId;
+  promptKey = "prompts:" + session.id;
+  $("accounts").replaceChildren(
+    ...accounts.map((a) => new Option(a.name || a.label, a.id)),
+  );
+  $("accounts").value = session.id;
+  $("accounts").hidden = accounts.length < 2;
   api = client(session);
   $("setup").hidden = true;
   document.querySelector("main").hidden = false;
@@ -328,21 +389,67 @@ async function start() {
   await consumeSelection();
 }
 $("settings").onclick = guard(async () => {
+  const name = el("input");
+  name.value = session.name || session.label;
+  name.maxLength = 40;
+  name.setAttribute("aria-label", "Account name");
+  const remember = el("input");
+  remember.type = "checkbox";
+  remember.checked = !!session.remember;
+  const label = el("label", " Remember this browser");
+  label.prepend(remember);
+  const save = button("Save account settings", async () => {
+    const newName = name.value.trim();
+    if (
+      !newName ||
+      accounts.some((a) => a.id !== session.id && a.name === newName)
+    ) {
+      name.setCustomValidity("Choose a unique name");
+      name.reportValidity();
+      name.oninput = () => name.setCustomValidity("");
+      return;
+    }
+    const updated = { ...session, name: newName, remember: remember.checked };
+    await storeAccount(updated);
+    Object.assign(session, updated);
+    $("accounts").selectedOptions[0].text = newName;
+    dialog.close();
+  });
+  const add = button("＋ Add account", async () => {
+    dialog.close();
+    await new Promise((r) => setTimeout(r, 0));
+    if (!(await canLeave())) return;
+    clearTimeout(timer);
+    epoch++;
+    document.querySelector("main").hidden = true;
+    $("new").hidden = $("settings").hidden = true;
+    $("setupTitle").textContent = "Add T3 account";
+    $("setup").hidden = $("nickname").hidden = $("back").hidden = false;
+    $("nickname").focus();
+  });
   if (
     await confirm(
-      "Connection",
+      "Account settings",
       [
         el("strong", session.label + " · T3 " + session.version),
         el("div", session.origin),
+        name,
+        label,
         el(
-          "div",
-          "Disconnect clears the session in Chrome. Revoke the client in T3 to invalidate its access token. T3 retains messages you sent.",
+          "small",
+          "Remembering stores this token in your Chrome profile until expiry or disconnect.",
+        ),
+        save,
+        add,
+        el(
+          "small",
+          "Disconnect removes this account from Chrome. Revoke access in T3 to invalidate its token.",
         ),
       ],
       "Disconnect",
     )
   ) {
-    await chrome.storage.session.remove("session");
+    await forget(session);
     location.reload();
   }
 });
@@ -494,14 +601,26 @@ async function consumeSelection() {
   if (tab?.id === entry.id && Date.now() - entry.time < 30000)
     await attach(true);
 }
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "session") return;
+chrome.storage.onChanged.addListener(async (changes, area) => {
   if (
-    changes.session &&
     session &&
-    changes.session.newValue?.access !== session.access
-  )
-    location.reload();
+    Object.keys(changes).some((k) => k.startsWith("connection:"))
+  ) {
+    const list = await connections();
+    const latest = list.find((a) => a.id === session.id);
+    if (!latest) {
+      location.reload();
+      return;
+    }
+    accounts = list;
+    Object.assign(session, latest);
+    $("accounts").replaceChildren(
+      ...accounts.map((a) => new Option(a.name || a.label, a.id)),
+    );
+    $("accounts").value = session.id;
+    $("accounts").hidden = accounts.length < 2;
+  }
+  if (area !== "session") return;
   if (changes["selection" + windowId]?.newValue && !dialog.open)
     guard(consumeSelection)();
 });
@@ -552,6 +671,7 @@ async function send() {
           "Use a new approval-required conversation for page attachments.",
         );
       const destination =
+        (accounts.length > 1 ? session.name + " · " : "") +
         project.selectedOptions[0].text +
         " · " +
         (thread?.title || "New conversation") +
@@ -666,7 +786,7 @@ $("stop").onclick = guard(async () => {
   await read();
 });
 $("prompts").onclick = guard(async () => {
-  const { prompts = [] } = await chrome.storage.local.get("prompts");
+  const prompts = (await chrome.storage.local.get(promptKey))[promptKey] || [];
   const items = prompts.map((p) => {
     const row = el("div");
     row.append(
@@ -676,7 +796,7 @@ $("prompts").onclick = guard(async () => {
       }),
       button("×", async () => {
         await chrome.storage.local.set({
-          prompts: prompts.filter((x) => x !== p),
+          [promptKey]: prompts.filter((x) => x !== p),
         });
         dialog.close();
       }),
@@ -699,11 +819,19 @@ $("prompts").onclick = guard(async () => {
     )
   )
     await chrome.storage.local.set({
-      prompts: [...new Set([draft, ...prompts])],
+      [promptKey]: [...new Set([draft, ...prompts])],
     });
 });
 await guard(async () => {
   windowId = (await chrome.windows.getCurrent()).id;
-  session = (await chrome.storage.session.get("session")).session;
+  accounts = await connections();
+  session = await selected(accounts, windowId);
+  if (session) {
+    const legacy = (await chrome.storage.local.get("prompts")).prompts;
+    if (legacy?.length && accounts.length === 1) {
+      await chrome.storage.local.set({ ["prompts:" + session.id]: legacy });
+      await chrome.storage.local.remove("prompts");
+    }
+  }
   if (session && session.expires > Date.now()) await start();
 })();

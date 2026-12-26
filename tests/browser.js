@@ -174,6 +174,105 @@ try {
   await panel.click("#ok");
   await panel.waitForSelector("#error");
   assert.equal(await page.innerText("button"), "Delete");
+  assert.equal(await panel.isVisible("#accounts"), false);
+  const firstThread = await panel.inputValue("#thread");
+  await panel.fill("#ask", "Private work shortcut");
+  await panel.click("#prompts");
+  await panel.click("#ok");
+  await panel.fill("#ask", "");
+  const other = createServer((req, res) => {
+    res.setHeader("content-type", "application/json");
+    if (req.url === "/.well-known/t3/environment")
+      return res.end(
+        JSON.stringify({
+          environmentId: "other",
+          label: "Other",
+          serverVersion: "test",
+          orchestrationProtocolVersion: 2,
+        }),
+      );
+    if (req.url === "/oauth/token")
+      return res.end(
+        JSON.stringify({
+          access_token: "second",
+          token_type: "Bearer",
+          expires_in: 3600,
+          scope: "orchestration:read orchestration:operate",
+        }),
+      );
+    if (req.headers.authorization !== "Bearer second") {
+      res.writeHead(403);
+      return res.end();
+    }
+    res.end(
+      JSON.stringify({
+        projects: [{ id: "other", title: "Private" }],
+        threads: [],
+      }),
+    );
+  });
+  other.listen(0, "127.0.0.1");
+  await once(other, "listening");
+  try {
+    await panel.click("#settings");
+    await panel.click("text=Add account");
+    await panel.fill("#nickname", "Personal");
+    await panel.check("#remember");
+    await panel.locator("#link").evaluate(
+      (el, url) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData(
+          "text/plain",
+          "Pairing URL: " + url + "\nToken: fixture",
+        );
+        el.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      "http://127.0.0.1:" + other.address().port + "/pair#token=fixture",
+    );
+    await panel.waitForSelector("#accounts");
+    await panel.waitForFunction(
+      () => document.querySelector("#project").value === "other",
+    );
+    assert.equal(await panel.inputValue("#thread"), "");
+    await panel.click("#prompts");
+    assert.doesNotMatch(
+      await panel.innerText("#detail"),
+      /Private work shortcut/,
+    );
+    await panel.click("#cancel");
+    await panel.fill("#ask", "Draft for personal only");
+    await panel.selectOption("#accounts", { label: "Test T3" });
+    await panel.click("#cancel");
+    assert.equal(await panel.inputValue("#project"), "other");
+    await panel.selectOption("#accounts", { label: "Test T3" });
+    await panel.click("#ok");
+    await panel.waitForSelector(".assistant");
+    assert.equal(await panel.inputValue("#thread"), firstThread);
+    assert.equal(await panel.inputValue("#ask"), "");
+    await panel.click("#prompts");
+    assert.match(await panel.innerText("#detail"), /Private work shortcut/);
+    await panel.click("#cancel");
+    await panel.selectOption("#accounts", { label: "Personal" });
+    await panel.waitForFunction(
+      () => document.querySelector("#project").value === "other",
+    );
+    await panel.click("#settings");
+    await panel.click("#ok");
+    await panel.waitForSelector(".assistant");
+    assert.equal(await panel.isVisible("#accounts"), false);
+    console.log(
+      "Pass: paste, second server, draft cancellation, switch, prompts, thread restoration, disconnect one account",
+    );
+  } finally {
+    other.closeAllConnections();
+    other.close();
+  }
   await panel.click("#settings");
   await panel.click("#ok");
   await panel.waitForSelector("#setup");

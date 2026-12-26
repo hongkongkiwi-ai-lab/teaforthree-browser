@@ -441,5 +441,41 @@ summary {
   color: var(--muted);
 }
 
-.brew{width:112px;display:block;margin:0 0 15px}.brand{flex-wrap:wrap}@media(max-height:640px){.brew{display:none}}@media(prefers-color-scheme:dark){.brew{filter:brightness(1.55)}}
-#empty{padding:clamp(12px,3vh,32px) 6px 12px}
+.brew {
+  width: 112px;
+  display: block;
+  margin: 0 0 15px;
+}
+.brand {
+  flex-wrap: wrap;
+}
+@media (max-height: 640px) {
+  .brew {
+    display: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .brew {
+    filter: brightness(1.55);
+  }
+}
+#empty {
+  padding: clamp(12px, 3vh, 32px) 6px 12px;
+}
+#accounts {
+  width: 100%;
+  margin-bottom: 7px;
+  color: var(--brand);
+  background: var(--soft);
+  font-weight: 600;
+}
+form .remember {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  font-size: 13px;
+}
+#back {
+  width: 100%;
+}

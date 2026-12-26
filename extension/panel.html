@@ -9,7 +9,7 @@
   <body>
     <header>
       <div class="brand">
-        <img src="icon48.png" width="29" height="29" alt="">
+        <img src="icon48.png" width="29" height="29" alt="" />
         Tea for Three <small>Unofficial</small>
       </div>
       <button id="new" class="icon" title="New conversation" hidden>＋</button
@@ -18,13 +18,15 @@
       </button>
     </header>
     <section id="setup">
-      <img class="brew" src="brew.svg" alt=""><div class="kicker">LOCAL CONNECTION</div>
-      <h1>A little help with your tabs.</h1>
+      <img class="brew" src="brew.svg" alt="" />
+      <div class="kicker">LOCAL CONNECTION</div>
+      <h1 id="setupTitle">Connect to T3 Code</h1>
       <p>
-        An independent sidebar for T3 Code. Unofficial and unaffiliated with T3 Tools, Inc. Connect directly on this computer.
+        An independent sidebar for T3 Code. Unofficial and unaffiliated with T3
+        Tools, Inc. Connect directly on this computer.
       </p>
       <ol>
-        <li>With T3 running, run this in Terminal.</li>
+        <li>Copy this command into Terminal and run it.</li>
       </ol>
       <div class="code">
         <!-- prettier-ignore -->
@@ -33,10 +35,20 @@
         ><button id="copy">Copy</button>
       </div>
       <p>
-        2. Paste the one-time <b>Pairing URL</b> from the output. Keep the link
-        private.
+        2. Paste the <b>Pairing URL</b> or Terminal output to connect
+        automatically. Keep it private.
       </p>
       <form id="connect">
+        <input
+          id="nickname"
+          hidden
+          placeholder="Account name (e.g. Work)"
+          aria-label="Account name"
+          maxlength="40"
+        />
+        <label class="remember"
+          ><input type="checkbox" id="remember" /> Remember this browser</label
+        >
         <input
           id="link"
           aria-label="Pairing URL"
@@ -44,14 +56,19 @@
           type="password"
           placeholder="http://127.0.0.1:…/pair#token=…"
           required
-        /><button class="primary">Connect to T3</button>
+        />
+
+        <button class="primary">Connect to T3</button>
       </form>
       <p class="muted">
-        Grants access to read and operate T3 threads. The session is held in
-        Chrome memory until disconnect, expiry or browser restart.
+        Grants access to read and operate T3 threads. Remembering saves an
+        access token in this browser profile until expiry or disconnect.
+        Otherwise it lasts only for this browser session.
       </p>
+      <button id="back" hidden>Back to account</button>
     </section>
     <main hidden>
+      <select id="accounts" aria-label="T3 account" hidden></select>
       <div class="toolbar">
         <select aria-label="Project" id="project"></select
         ><button id="refresh" title="Refresh projects and threads">↻</button>
@@ -77,7 +94,8 @@
       <div id="mode"></div>
       <div id="scroll">
         <div id="empty">
-          <img class="brew" src="brew.svg" alt=""><div class="kicker">NEW CONVERSATION</div>
+          <img class="brew" src="brew.svg" alt="" />
+          <div class="kicker">NEW CONVERSATION</div>
           <h1>What are you working on?</h1>
           <p>Ask T3 directly or attach a tab to give it context.</p>
           <div id="suggestions"></div>

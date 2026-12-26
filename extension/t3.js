@@ -1,5 +1,11 @@
 export function parsePair(input) {
-  let url = new URL(input.trim());
+  const output = input.match(/(?:^|\n)\s*Pairing URL:\s*(\S+)/i);
+  let url;
+  try {
+    url = new URL(output?.[1] || input.trim());
+  } catch {
+    throw Error("Paste the Pairing URL or the output from t3 pair.");
+  }
   if (url.protocol === "t3code:")
     url = new URL(
       url.searchParams.get("url") || url.searchParams.get("pairingUrl"),
