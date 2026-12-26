@@ -211,11 +211,14 @@ try {
   await panel.click("#ok");
   await panel.click("text=Review click");
   await page.evaluate(
-    () => (document.querySelector("button").textContent = "Delete"),
+    () => (document.querySelector("p").textContent = "Recipient changed"),
   );
   await panel.click("#ok");
   await panel.waitForSelector("#error");
-  assert.equal(await page.innerText("button"), "Delete");
+  assert.equal(await page.innerText("button"), "Save");
+  await page.evaluate(
+    () => (document.querySelector("p").textContent = "Visible project brief"),
+  );
   await page.evaluate(
     () => (document.querySelector("button").textContent = "Save"),
   );

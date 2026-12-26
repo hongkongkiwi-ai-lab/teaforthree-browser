@@ -23,6 +23,14 @@ export async function recordSteps(op, step) {
     destination: e.href ? new URL(e.href).pathname : "",
   });
   const selector = "a[href],button,[role=button]";
+  const context = () =>
+    JSON.stringify([
+      document.body.innerText,
+      Array.from(
+        document.querySelectorAll("input:not([type=password]),textarea,select"),
+        (e) => [e.checked, e.selectedIndex, e.value],
+      ),
+    ]);
   const fieldLabel = (e) =>
     (
       e.getAttribute("aria-label") ||
@@ -97,7 +105,7 @@ export async function recordSteps(op, step) {
     if (fields.length !== 1 || e.value || location.pathname !== step.path)
       return { error: "Find one empty matching field first." };
     if (op === "preview") {
-      state.target = { e, page: location.href };
+      state.target = { e, context: context(), page: location.href };
       e.scrollIntoView({ block: "center" });
       e.animate(
         [
@@ -113,6 +121,7 @@ export async function recordSteps(op, step) {
     if (
       op !== "click" ||
       target?.e !== e ||
+      target.context !== context() ||
       target.page !== location.href ||
       !step.value ||
       step.value.length > 500 ||
@@ -139,7 +148,7 @@ export async function recordSteps(op, step) {
     return { error: "Target missing or ambiguous. Stopped." };
   const e = matches[0];
   if (op === "preview") {
-    state.target = { e, href: e.href, page: location.href };
+    state.target = { e, context: context(), href: e.href, page: location.href };
     e.scrollIntoView({ block: "center" });
     e.animate(
       [{ outline: "4px solid #d18939" }, { outline: "2px solid #207464" }],
@@ -149,7 +158,12 @@ export async function recordSteps(op, step) {
   }
   const t = state.target;
   delete state.target;
-  if (t?.e !== e || t.href !== e.href || location.href !== t.page)
+  if (
+    t?.e !== e ||
+    t.context !== context() ||
+    t.href !== e.href ||
+    location.href !== t.page
+  )
     return { error: "The target changed." };
   if (
     op !== "click" ||
@@ -179,15 +193,31 @@ export function regression(flow) {
   return [
     "import {chromium} from 'patchright';",
     "import assert from 'node:assert/strict';",
-    "const browser=await chromium.launch({headless:true});",
+    "const browser=await chromium.launch({headless:true,channel:'chromium'});",
     "try {",
     "const page=await browser.newPage();",
-    "await page.goto(" + q(flow.origin + flow.steps[0].path) + ");",
-    ...flow.steps.flatMap((s) =>
+    "await page.goto(" +
+      q(flow.origin + (flow.path ?? flow.steps[0].path)) +
+      ");",
+    "page.setDefaultTimeout(4000);",
+    "assert.equal(new URL(page.url()).origin," + q(flow.origin) + ");",
+    ...flow.steps.flatMap((s, i) =>
       s.tag === "input"
         ? [
-            "// Supply a test value for " + q(s.label),
-            "throw Error('Add a fixture value for this field first');",
+            "assert.equal(new URL(page.url()).origin," + q(flow.origin) + ");",
+            "assert.equal(new URL(page.url()).pathname," + q(s.path) + ");",
+            "assert.ok(process.env.TEA_FIELD_" +
+              (i + 1) +
+              ", 'Provide synthetic test data in TEA_FIELD_" +
+              (i + 1) +
+              "');",
+            "await page.getByRole(" +
+              q(s.type === "search" ? "searchbox" : "textbox") +
+              ",{name:" +
+              q(s.label) +
+              ",exact:true}).fill(process.env.TEA_FIELD_" +
+              (i + 1) +
+              ");",
           ]
         : [
             "assert.equal(new URL(page.url()).origin," + q(flow.origin) + ");",
@@ -199,7 +229,16 @@ export function regression(flow) {
               ",exact:true}).click();",
           ],
     ),
-    "// Add an assertion for the expected business outcome.",
+    ...(flow.expected
+      ? [
+          "assert.equal(new URL(page.url()).origin," + q(flow.origin) + ");",
+          "const target=page.locator(" + q(flow.selector || "body") + ");",
+          "await target.waitFor({state:'visible'});",
+          "assert.ok((await target.innerText()).includes(" +
+            q(flow.expected) +
+            "),'Expected text missing');",
+        ]
+      : ["// Add an assertion for the expected business outcome."]),
     "} finally { await browser.close(); }",
   ].join("\n");
 }

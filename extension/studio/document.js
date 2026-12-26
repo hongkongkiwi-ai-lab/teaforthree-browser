@@ -327,6 +327,11 @@ export async function documentTool(op, data = {}) {
         .map((e) => e.tagName + " " + extract(e, 150).text),
     };
   }
+  if (op === "stop") {
+    state.monitor?.abort();
+    state.errors = [];
+    return true;
+  }
   if (op === "monitor") {
     state.monitor?.abort();
     state.errors = [];
@@ -357,6 +362,7 @@ export async function documentTool(op, data = {}) {
       controls,
       key,
       page: location.href,
+      summary: document.body.innerText,
       values: controls.map((e) => [
         e.value,
         e.checked,
@@ -371,6 +377,13 @@ export async function documentTool(op, data = {}) {
     if (!f || f.page !== location.href || f.key !== data.key)
       return fail("Review the form again.");
     delete state.form;
+    if (
+      f.summary !== document.body.innerText ||
+      f.controls.some(
+        (e, i) => f.values[i][0] !== e.value || f.values[i][1] !== e.checked,
+      )
+    )
+      return fail("Form changed. No fields updated.");
     const changes = data.changes.map(([i, v]) => {
       const e = f.controls[i],
         old = f.values[i];

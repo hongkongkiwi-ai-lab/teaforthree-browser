@@ -11,6 +11,7 @@ export SIDECAR_TEST_EXTENSION="$folder"
 npm test
 npm run e2e
 node tests/everyday-browser.js
+node tests/regression.js
 npm run integration
 
 shasum -a 256 -c "$folder.sha"

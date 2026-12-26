@@ -47,9 +47,13 @@ export function observe(op) {
   if (op === "read")
     return typeof window[key]?.read === "function" ? window[key].read() : [];
   window[key]?.stop?.();
+  if (op === "stop") {
+    delete window[key];
+    return true;
+  }
   const entries = [];
   const push = (kind, detail) => {
-    if (entries.length < 40)
+    if (!controller.signal.aborted && entries.length < 40)
       entries.push({ kind, detail, time: new Date().toISOString() });
   };
   const original = console.error,
@@ -58,7 +62,16 @@ export function observe(op) {
   const controller = new AbortController();
   const log = function (...args) {
     const s = typeof args[0] === "string" ? args[0] : "[non-text error]";
-    push("console.error", s.slice(0, 240).replace(/https?:\/\/\S+/gi, "[URL]"));
+    const clean =
+      /\b(authorization|cookie|bearer|password|secret|api[_-]?key|access[_-]?token|token|session|otp)\b/i.test(
+        s,
+      )
+        ? "[sensitive error omitted]"
+        : s
+            .replace(/https?:\/\/\S+/gi, "[URL]")
+            .replace(/\S+@\S+/g, "[email]")
+            .replace(/[\w-]{28,}/g, "[identifier]");
+    push("console.error", clean.slice(0, 240));
     return original.apply(this, args);
   };
   const network = function (...args) {
@@ -108,5 +121,11 @@ export function verifyElement(op, { selector, expected }) {
     !node.getClientRects().length
   )
     return { error: "The element is no longer visible." };
-  return { matches: node.innerText.includes(expected) };
+  const text = node.innerText.slice(0, 4000);
+  return {
+    matches: text.includes(expected),
+    text,
+    width: Math.round(node.getBoundingClientRect().width),
+    height: Math.round(node.getBoundingClientRect().height),
+  };
 }

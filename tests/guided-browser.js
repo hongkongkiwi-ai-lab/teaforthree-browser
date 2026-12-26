@@ -30,7 +30,7 @@ export async function guidedChecks(panel, page) {
     b.id = "test-diag";
     b.setAttribute(
       "onclick",
-      "console.error('sample problem');fetch('/missing')",
+      "console.error('sample problem');console.error('Authorization: Bearer secret_fixture_123');fetch('/missing')",
     );
     document.body.append(b);
     b.click();
@@ -54,6 +54,11 @@ export async function guidedChecks(panel, page) {
   await panel.waitForFunction(() =>
     document.querySelector("#studio textarea")?.value.includes('"fetch"'),
   );
+  assert.doesNotMatch(await diag.inputValue(), /secret_fixture_123/);
+  assert.match(await diag.inputValue(), /sensitive error omitted/);
+  await click("Stop and clear");
+  await panel.waitForSelector('#notice:has-text("Stopped monitoring")');
+  assert.equal(await diag.inputValue(), "");
   await close();
   await tools("Site access");
   await panel.getByLabel("Site rule").selectOption("blocked");

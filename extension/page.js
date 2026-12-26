@@ -1,7 +1,10 @@
 import { allow } from "./rules.js";
 // Runs in Chrome's isolated world. Keep every dependency inside the function.
 export async function inspectPage(request) {
-  if (!/^https?:$/.test(location.protocol))
+  if (
+    (request.url && location.href !== request.url) ||
+    !/^https?:$/.test(location.protocol)
+  )
     throw Error("Choose a regular web page.");
   const editable =
     "input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox]";
@@ -81,8 +84,22 @@ export async function inspectPage(request) {
     }
     return list;
   };
+  // Compare locally. Never return field contents to the panel or provider.
+  const context = () =>
+    JSON.stringify([
+      document.body.innerText,
+      Array.from(document.querySelectorAll("input,textarea,select"), (e) => [
+        e.name,
+        e.type,
+        e.checked,
+        e.selectedIndex,
+        sensitive(e) ? null : e.value,
+      ]),
+    ]);
   if (request.op === "act") {
     const saved = globalThis.__teaforthree?.get(request.key);
+    if (request.kind !== "highlight" && saved?.context !== context())
+      throw Error("Page details changed. Review again.");
     const current = controls().find((x) => x.info.id === request.id);
     const previous = saved?.find((x) => x.info.id === request.id);
     if (
@@ -167,6 +184,7 @@ export async function inspectPage(request) {
     }
     throw Error("Unsupported action or field already contains text.");
   }
+  let limited = false;
   let text = "",
     selection = false;
   const range = window.getSelection();
@@ -176,6 +194,7 @@ export async function inspectPage(request) {
     const container =
       ancestor.nodeType === 1 ? ancestor : ancestor.parentElement;
     if (
+      !visible(container) ||
       container.closest(editable) ||
       document.activeElement?.matches(editable) ||
       [...container.querySelectorAll(editable + "," + hidden)].some((el) =>
@@ -183,6 +202,10 @@ export async function inspectPage(request) {
       )
     )
       throw Error("Select plain page text outside editable or hidden areas.");
+    const walk = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());)
+      if (r.intersectsNode(n) && n.data.trim() && !visible(n.parentElement))
+        throw Error("Select visible text only.");
     text = normalize(r.toString());
     selection = !!text;
   }
@@ -202,9 +225,17 @@ export async function inspectPage(request) {
       const r = new Range();
       r.selectNodeContents(n);
       const box = r.getBoundingClientRect();
-      if (box.height && box.bottom > 0 && box.top < innerHeight)
+      if (
+        box.height &&
+        box.width &&
+        box.right > 0 &&
+        box.left < innerWidth &&
+        box.bottom > 0 &&
+        box.top < innerHeight
+      )
         text += s + "\n";
     }
+    limited = !!n;
   }
   const entries = request.actions && !selection ? controls() : [];
   const map = (globalThis.__teaforthree ??= new Map());
@@ -221,11 +252,16 @@ export async function inspectPage(request) {
       value: el.value,
     })),
   );
+  if (entries.length) {
+    const saved = map.get(request.key);
+    saved.context = context();
+    setTimeout(() => map.delete(request.key), 300000);
+  }
   return {
     title: document.title.slice(0, 150),
     url: location.origin + location.pathname,
     text: text.trim().slice(0, 16000),
-    truncated: text.length > 16000,
+    truncated: limited || text.trim().length > 16000,
     selection,
     controls: entries.map((x) => x.info),
   };
@@ -239,7 +275,7 @@ export async function capture(tabId, actions, onlySelection = false) {
   const [frame] = await chrome.scripting.executeScript({
     target: { tabId },
     func: inspectPage,
-    args: [{ key, actions, onlySelection }],
+    args: [{ key, actions, onlySelection, url: tab.url }],
   });
   if (!frame?.result)
     throw Error("Cannot read this page. Check the selection or site access.");

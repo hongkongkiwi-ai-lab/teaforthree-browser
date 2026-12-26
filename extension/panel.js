@@ -936,6 +936,7 @@ async function review({ source, control, action }) {
     el("strong", source.url),
     el("div", action.kind + " · " + control.role + " · " + control.name),
     el("div", control.to || ""),
+    el("pre",source.text.slice(0,1200)),
     el("pre", action.value),
     el(
       "div",
@@ -1460,6 +1461,7 @@ function addReviewed(items) {
   chips();
 }
 mount({
+  confirm,
   account: () => session?.id,
   storage: () =>
     session?.remember ? chrome.storage.local : chrome.storage.session,

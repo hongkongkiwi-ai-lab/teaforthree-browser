@@ -10,7 +10,7 @@ import {
   regression,
   gif,
 } from "./workflows.js";
-import { screenshot } from "../images.js";
+import { screenshot, crop } from "../images.js";
 import { capture } from "../page.js";
 
 export function mount(bridge) {
@@ -105,7 +105,7 @@ export function mount(bridge) {
   }
   const run = async (t, op, data, func = documentTool, doc) => {
     check(t);
-    if (!["clear", "end", "undo"].includes(op))
+    if (!["clear", "end", "undo", "stop"].includes(op))
       await allow(
         t.url,
         [
@@ -276,7 +276,26 @@ export function mount(bridge) {
       check(t).origin + check(t).pathname !== verification.url
     )
       throw Error("Return to the original page after loading your fix.");
-    const { result } = await run(t, "verify", verification, verifyElement);
+    const { result, doc } = await run(t, "verify", verification, verifyElement);
+    const changes = diff(verification.before, result.text);
+    const evidence = field(
+      "Before and after evidence",
+      JSON.stringify(
+        {
+          url: verification.url,
+          selector: verification.selector,
+          before: verification.before,
+          after: result.text,
+          expected: verification.expected,
+          matched: result.matches,
+          changes,
+          size: [result.width, result.height],
+        },
+        null,
+        2,
+      ),
+      "area",
+    );
     show(
       "Check the fix",
       el(
@@ -287,6 +306,27 @@ export function mount(bridge) {
       ),
       hint(verification.url),
       el("pre", verification.expected),
+      hint("Text changes on the selected element"),
+      el("pre", changes),
+      evidence,
+      btn("Attach comparison", () =>
+        attach(t, doc, "Fix verification", evidence.value, verification.url),
+      ),
+      btn("Save comparison", () =>
+        download("verification.txt", evidence.value),
+      ),
+      btn("Export regression test", () =>
+        download(
+          "verify.mjs",
+          regression({
+            origin: check(t).origin,
+            path: check(t).pathname,
+            steps: [],
+            selector: verification.selector,
+            expected: verification.expected,
+          }),
+        ),
+      ),
       btn("Add result to chat", () =>
         draft(
           "After checking the selected element, the expected text was " +
@@ -356,6 +396,7 @@ export function mount(bridge) {
             });
             verification = {
               selector: r.selector,
+              before: r.text,
               expected: expected.value.trim(),
               url: r.url,
               tabId: t.id,
@@ -365,7 +406,7 @@ export function mount(bridge) {
                 observed.value +
                 "\nExpected element text: " +
                 verification.expected +
-                "\nTell me how to load the change and verify it.",
+                "\nShow the proposed diff, relevant test results and how to verify the change locally.",
             );
           }),
         );
@@ -494,6 +535,12 @@ export function mount(bridge) {
         report("Monitoring started. Refresh to inspect.");
       }),
       row(
+        btn("Stop and clear", async () => {
+          await run(t, "stop", {}, observe, doc);
+          await run(t, "stop", {}, documentTool, doc);
+          edit.value = "";
+          report("Stopped monitoring and cleared the sample.");
+        }),
         btn("Refresh", diagnose),
         btn("Attach report", () =>
           attach(t, doc, "Diagnostics", edit.value, r.url),
@@ -1163,7 +1210,11 @@ export function mount(bridge) {
       ),
       btn("Capture a frame", async () => {
         if (frames.length >= 12) throw Error("Frame limit reached.");
-        const url = await screenshot(),
+        const data = await screenshot();
+        dialog.close();
+        const selected = await crop(data, bridge.confirm);
+        if (!selected) return media();
+        const url = selected.url,
           img = el("img");
         img.src = url;
         show(

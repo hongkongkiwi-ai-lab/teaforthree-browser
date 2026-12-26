@@ -59,13 +59,37 @@ export async function crop(url, confirm) {
     ];
   };
   let anchor, region;
+  const masks = [];
+  const mask = document.createElement("button"),
+    undo = document.createElement("button");
+  mask.textContent = "Mask selection";
+  undo.textContent = "Undo mask";
+  mask.type = undo.type = "button";
+  mask.onclick = () => {
+    if (region) masks.push(region);
+    region = null;
+    render();
+  };
+  undo.onclick = () => {
+    masks.pop();
+    render();
+  };
+  const paint = (x = 0, y = 0) => {
+    ctx.fillStyle = "#151515";
+    for (const [left, top, w, h] of masks)
+      ctx.fillRect(left - x, top - y, w, h);
+  };
   const render = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0);
     if (region) {
       ctx.fillStyle = "#14142199";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, ...region, ...region);
     }
+    paint();
+    mask.disabled = !region;
+    undo.disabled = !masks.length;
   };
   render();
   canvas.onpointerdown = (e) => {
@@ -89,12 +113,14 @@ export async function crop(url, confirm) {
   };
   const hint = document.createElement("div");
   hint.textContent =
-    "Drag to crop, or click to reset. Screenshots can include private details. Check the image before sharing.";
-  if (!(await confirm("Attach image", [hint, canvas], "Attach"))) return;
+    "Drag then choose Mask selection to cover private details. Drag again to crop, or click to reset the crop. Screenshots can include private details. Check the image before sharing.";
+  if (!(await confirm("Attach image", [hint, canvas, mask, undo], "Use image")))
+    return;
   if (region) {
     canvas.width = region[2];
     canvas.height = region[3];
     ctx.drawImage(image, ...region, 0, 0, canvas.width, canvas.height);
+    paint(...region);
   }
   const blob = await new Promise((resolve) =>
     canvas.toBlob(resolve, "image/png"),
