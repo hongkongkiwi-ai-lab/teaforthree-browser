@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tea for Three</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="icon48.png" width="29" height="29" alt="">
+        Tea for Three <small>Unofficial</small>
+      </div>
+      <button id="new" class="icon" title="New conversation" hidden>＋</button
+      ><button id="settings" class="icon" title="Connection settings" hidden>
+        ⚙
+      </button>
+    </header>
+    <section id="setup">
+      <img class="brew" src="brew.svg" alt=""><div class="kicker">LOCAL CONNECTION</div>
+      <h1>A little help with your tabs.</h1>
+      <p>
+        An independent sidebar for T3 Code. Unofficial and unaffiliated with T3 Tools, Inc. Connect directly on this computer.
+      </p>
+      <ol>
+        <li>With T3 running, run this in Terminal.</li>
+      </ol>
+      <div class="code">
+        <!-- prettier-ignore -->
+        <code id="command"
+          >t3 pair --scope orchestration:read --scope orchestration:operate --label TeaForThree</code
+        ><button id="copy">Copy</button>
+      </div>
+      <p>
+        2. Paste the one-time <b>Pairing URL</b> from the output. Keep the link
+        private.
+      </p>
+      <form id="connect">
+        <input
+          id="link"
+          aria-label="Pairing URL"
+          autocomplete="off"
+          type="password"
+          placeholder="http://127.0.0.1:…/pair#token=…"
+          required
+        /><button class="primary">Connect to T3</button>
+      </form>
+      <p class="muted">
+        Grants access to read and operate T3 threads. The session is held in
+        Chrome memory until disconnect, expiry or browser restart.
+      </p>
+    </section>
+    <main hidden>
+      <div class="toolbar">
+        <select aria-label="Project" id="project"></select
+        ><button id="refresh" title="Refresh projects and threads">↻</button>
+      </div>
+      <div class="toolbar">
+        <select aria-label="Conversation" id="thread"></select
+        ><a id="open" target="_blank" rel="noreferrer" hidden>Open in T3 ↗</a>
+      </div>
+      <div id="model" class="toolbar">
+        <input
+          aria-label="Provider instance"
+          id="provider"
+          placeholder="Provider"
+          list="providers"
+        /><datalist id="providers"></datalist
+        ><input
+          id="slug"
+          aria-label="Model"
+          list="models"
+          placeholder="Model ID"
+        /><datalist id="models"></datalist>
+      </div>
+      <div id="mode"></div>
+      <div id="scroll">
+        <div id="empty">
+          <img class="brew" src="brew.svg" alt=""><div class="kicker">NEW CONVERSATION</div>
+          <h1>What are you working on?</h1>
+          <p>Ask T3 directly or attach a tab to give it context.</p>
+          <div id="suggestions"></div>
+        </div>
+        <div id="messages"></div>
+      </div>
+      <div id="status" role="status"></div>
+      <div id="sources"></div>
+      <div id="composer">
+        <textarea
+          id="ask"
+          rows="3"
+          aria-label="Message"
+          placeholder="Ask T3…"
+        ></textarea>
+        <div class="tools">
+          <button
+            id="attach"
+            title="Attach visible text or a selection. Grant access first with the toolbar icon."
+          >
+            ＋ Tab</button
+          ><button
+            id="photo"
+            title="Screenshot or image"
+            aria-label="Attach image"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <circle cx="9" cy="10" r="2" />
+              <path d="m4 18 5-4 3 2 5-5 4 4" />
+            </svg></button
+          ><input
+            type="file"
+            hidden
+            id="file"
+            accept="image/png,image/jpeg,image/webp"
+          /><button id="prompts" title="Saved prompts">/</button
+          ><label><input type="checkbox" id="actions" /> Controls</label
+          ><button id="stop" hidden>Stop</button
+          ><button
+            id="send"
+            class="primary"
+            title="Send message"
+            aria-label="Send"
+          >
+            ↑
+          </button>
+        </div>
+      </div>
+      <footer>Page content is shared only after review.</footer>
+    </main>
+    <div id="error" role="alert" hidden></div>
+    <dialog>
+      <h2></h2>
+      <div id="detail"></div>
+      <div class="buttons">
+        <button id="cancel">Cancel</button
+        ><button class="primary" id="ok">Continue</button>
+      </div>
+    </dialog>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

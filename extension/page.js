@@ -1,0 +1,241 @@
+// Runs in Chrome's isolated world. Keep every dependency inside the function.
+export function inspectPage(request) {
+  if (!/^https?:$/.test(location.protocol))
+    throw Error("Choose a regular web page.");
+  const editable =
+    "input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox]";
+  const hidden =
+    "script,style,noscript,template,[hidden],[inert],[aria-hidden=true]";
+  const normalize = (s) => s.replace(/\s+/g, " ").trim();
+  const visible = (el) => {
+    if (!el || el.closest(hidden)) return false;
+    const r = el.getBoundingClientRect();
+    if (
+      !r.width ||
+      !r.height ||
+      r.right <= 0 ||
+      r.bottom <= 0 ||
+      r.left >= innerWidth ||
+      r.top >= innerHeight
+    )
+      return false;
+    for (let p = el; p; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (
+        s.visibility !== "visible" ||
+        s.opacity === "0" ||
+        s.display === "none"
+      )
+        return false;
+    }
+    return true;
+  };
+  const sensitive = (el) =>
+    (el.localName === "input" &&
+      !["text", "search", "url", "email"].includes(el.type)) ||
+    /pass(word|code)|one.time|credit|card|cvc|cvv|otp|secret|token|pin\b|security.code|authenticat/i.test(
+      [
+        el.name,
+        el.id,
+        el.autocomplete,
+        el.placeholder,
+        el.getAttribute("aria-label"),
+        el.labels?.[0]?.innerText,
+      ].join(" "),
+    );
+  const controls = () => {
+    const list = [];
+    for (const el of document.querySelectorAll(
+      "button,a[href],input,textarea,[role=button],select",
+    )) {
+      if (
+        !visible(el) ||
+        el.matches(":disabled,[aria-disabled=true]") ||
+        sensitive(el) ||
+        el.parentElement?.closest(editable)
+      )
+        continue;
+      const name = normalize(
+        el.getAttribute("aria-label") ||
+          el.labels?.[0]?.innerText ||
+          el.placeholder ||
+          el.title ||
+          (el.matches(editable) ? "" : el.innerText) ||
+          "",
+      ).slice(0, 110);
+      if (!name || el.querySelector(editable)) continue;
+      const role = el.matches("input,textarea") ? "field" : el.localName;
+      const info = { id: "E" + (list.length + 1), role, name };
+      if (el.matches("a[href]")) {
+        try {
+          const dest = new URL(el.href);
+          if (!/^https?:$/.test(dest.protocol)) continue;
+          info.to = dest.origin + dest.pathname;
+        } catch {
+          continue;
+        }
+      }
+      list.push({ el, info });
+      if (list.length === 60) break;
+    }
+    return list;
+  };
+  if (request.op === "act") {
+    const saved = globalThis.__teaforthree?.get(request.key);
+    const current = controls().find((x) => x.info.id === request.id);
+    const previous = saved?.find((x) => x.info.id === request.id);
+    if (
+      !current ||
+      !previous ||
+      current.el !== previous.el ||
+      previous.signature !== JSON.stringify(current.info) ||
+      previous.href !== current.el.href ||
+      previous.formAction !== current.el.form?.action ||
+      previous.page !== location.href ||
+      previous.value !== current.el.value
+    )
+      throw Error("Target changed. Attach the page again.");
+    const el = current.el;
+    if (request.kind === "highlight") {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.animate(
+        [
+          { outline: "4px solid #7354ee", outlineOffset: "4px" },
+          { outline: "4px solid transparent", outlineOffset: "10px" },
+        ],
+        { duration: 3500 },
+      );
+      return "Highlighted";
+    }
+    globalThis.__teaforthree.delete(request.key);
+    if (
+      request.kind === "fill" &&
+      current.info.role === "field" &&
+      !el.readOnly &&
+      !el.value &&
+      !sensitive(el)
+    ) {
+      const proto =
+        el.localName === "textarea"
+          ? HTMLTextAreaElement.prototype
+          : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value").set.call(
+        el,
+        request.value,
+      );
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      return el.value === request.value
+        ? "Inserted"
+        : "Check the field on the page";
+    }
+    if (
+      request.kind === "click" &&
+      current.info.role !== "field" &&
+      el.localName !== "select"
+    ) {
+      if (
+        el.localName === "a" &&
+        (!current.info.to || el.hasAttribute("download"))
+      )
+        throw Error("Unsupported link.");
+      el.click();
+      return "Click dispatched. Verify the result on the page.";
+    }
+    throw Error("Unsupported action or field already contains text.");
+  }
+  let text = "",
+    selection = false;
+  const range = window.getSelection();
+  if (range?.rangeCount && !range.isCollapsed) {
+    const r = range.getRangeAt(0);
+    const ancestor = r.commonAncestorContainer;
+    const container =
+      ancestor.nodeType === 1 ? ancestor : ancestor.parentElement;
+    if (
+      container.closest(editable) ||
+      document.activeElement?.matches(editable) ||
+      [...container.querySelectorAll(editable + "," + hidden)].some((el) =>
+        r.intersectsNode(el),
+      )
+    )
+      throw Error("Select plain page text outside editable or hidden areas.");
+    text = normalize(r.toString());
+    selection = !!text;
+  }
+  if (request.onlySelection && !selection)
+    throw Error("Select plain page text first.");
+  if (!selection) {
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    let n,
+      steps = 0;
+    while ((n = walker.nextNode()) && text.length < 16000 && ++steps <= 20000) {
+      const p = n.parentElement,
+        s = normalize(n.textContent);
+      if (!s || p.closest(editable) || !visible(p)) continue;
+      const r = new Range();
+      r.selectNodeContents(n);
+      const box = r.getBoundingClientRect();
+      if (box.height && box.bottom > 0 && box.top < innerHeight)
+        text += s + "\n";
+    }
+  }
+  const entries = request.actions && !selection ? controls() : [];
+  const map = (globalThis.__teaforthree ??= new Map());
+  if (map.size > 6) map.delete(map.keys().next().value);
+  map.set(
+    request.key,
+    entries.map(({ el, info }) => ({
+      el,
+      info,
+      signature: JSON.stringify(info),
+      page: location.href,
+      formAction: el.form?.action,
+      href: el.href,
+      value: el.value,
+    })),
+  );
+  return {
+    title: document.title.slice(0, 150),
+    url: location.origin + location.pathname,
+    text: text.trim().slice(0, 16000),
+    truncated: text.length > 16000,
+    selection,
+    controls: entries.map((x) => x.info),
+  };
+}
+
+export async function capture(tabId, actions, onlySelection = false) {
+  const key = crypto.randomUUID();
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: inspectPage,
+    args: [{ key, actions, onlySelection }],
+  });
+  if (!frame?.result)
+    throw Error("Cannot read this page. Check the selection or site access.");
+  return {
+    ...frame.result,
+    key,
+    tabId,
+    documentId: frame.documentId,
+    time: Date.now(),
+  };
+}
+export async function act(source, action) {
+  if (Date.now() - source.time > 300000)
+    throw Error("Page attachment expired. Attach again.");
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id !== source.tabId)
+    throw Error("Return to the attached tab before applying.");
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId: source.tabId, documentIds: [source.documentId] },
+    func: inspectPage,
+    args: [{ op: "act", key: source.key, ...action }],
+  });
+  if (!frame?.result)
+    throw Error("Action not confirmed. Check the target and attach again.");
+  return frame.result;
+}

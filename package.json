@@ -1,0 +1,22 @@
+{
+  "name": "teaforthree-browser",
+  "version": "0.1.0",
+  "description": "Standalone Chrome sidebar for local T3 Code",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "e2e": "node tests/browser.js",
+    "package": "node tests/package.js",
+    "integration": "node tests/integration.js",
+    "verify": "sh tests/check-archive.sh",
+    "sign": "sh tests/sign.sh"
+  },
+  "type": "module",
+  "devDependencies": {
+    "crx3": "^2.0.0",
+    "patchright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "ws": "^8.23.4"
+  },
+  "private": true,
+  "license": "MIT"
+}

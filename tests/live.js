@@ -1,0 +1,23 @@
+import { chromium } from "patchright";
+import { resolve } from "node:path";
+export async function launch() {
+  const path = resolve(process.env.SIDECAR_TEST_EXTENSION || "extension");
+  const ctx = await chromium.launchPersistentContext("", {
+    channel: "chromium",
+    headless: true,
+    args: ["--disable-extensions-except=" + path, "--load-extension=" + path],
+  });
+  try {
+    const sw =
+      ctx.serviceWorkers()[0] ||
+      (await ctx.waitForEvent("serviceworker", { timeout: 8000 }));
+    const panel = await ctx.newPage();
+    await panel.goto(
+      "chrome-extension://" + new URL(sw.url()).host + "/panel.html",
+    );
+    return { ctx, panel };
+  } catch (e) {
+    await ctx.close();
+    throw e;
+  }
+}
