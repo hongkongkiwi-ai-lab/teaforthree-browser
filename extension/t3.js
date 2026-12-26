@@ -204,6 +204,9 @@ export function client(session) {
     return { ...info, id: attachmentId };
   }
   return {
+    tools: (projectId, threadId) =>
+      rpc("tools.list", threadId ? { threadId } : { projectId }),
+    gateways: (projectId) => rpc("mcpGateway.servers", { projectId }),
     dispatch: (cmd) => rpc("orchestration.dispatchCommand", cmd),
     upload,
     shell: () => get("/api/orchestration/shell"),

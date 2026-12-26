@@ -1,3 +1,9 @@
+import {
+  comparison,
+  originalPrompt,
+  parseTable,
+  widgetPrompt,
+} from "./widgets.js";
 import { jobs, schedule, removeJob } from "./schedules.js";
 import {
   connections,
@@ -302,6 +308,114 @@ $("connect").onsubmit = (e) => {
   e.preventDefault();
   connect($("link").value);
 };
+import { appRows, connectedRequest, age, instructions } from "./assistant.js";
+import { takeSelection } from "./selection.js";
+import { diff } from "./studio/workflows.js";
+const knownApps = new Set();
+async function dashboard() {
+  const project = $("project").value,
+    id = $("thread").value;
+  const list = el("section", "Checking T3…", "appList"),
+    search = el("input");
+  search.placeholder = "Search apps and skills";
+  search.setAttribute("aria-label", search.placeholder);
+  const target = [
+    $("accounts").selectedOptions[0]?.text,
+    $("project").selectedOptions[0]?.text,
+    $("thread").selectedOptions[0]?.text,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const load = async () => {
+    list.textContent = "Checking T3…";
+    const [tools, gateway] = await Promise.allSettled([
+      api.tools(project, id),
+      api.gateways(project),
+    ]);
+    if (
+      !list.isConnected ||
+      project !== $("project").value ||
+      id !== $("thread").value
+    )
+      return;
+    const rows = appRows(tools.value, gateway.value);
+    const skills = tools.value?.skills || [];
+    for (const row of rows) if (row.name) knownApps.add(row.name.toLowerCase());
+    const paint = () => {
+      list.replaceChildren();
+      if (tools.status === "rejected")
+        list.append(
+          el("div", "Tool list unavailable. Check this connection in T3."),
+        );
+      if (gateway.status === "rejected")
+        list.append(el("div", "Sign-in status unavailable."));
+      const match = (x) =>
+        [x.name, x.summary, x.description]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.value.trim().toLowerCase());
+      const show = (title, items) => {
+        list.append(el("strong", title + " · " + items.length));
+        for (const item of items) {
+          const card = el("article");
+          card.append(
+            el("b", item.name),
+            el("small", item.status || (item.enabled ? "Enabled" : "Disabled")),
+            el("div", item.summary || item.description || ""),
+          );
+          if (
+            item.enabled &&
+            ![
+              "signed-out",
+              "unreachable",
+              "turned-off",
+              "labs-off",
+              "insecure-address",
+              "Gateway disabled",
+            ].includes(item.auth)
+          )
+            card.append(
+              button("Use in draft", () => {
+                dialog.close("no");
+                $("route").value = "chat";
+                insert("Use " + item.name + " to ");
+              }),
+            );
+          list.append(card);
+        }
+      };
+      show("Apps and MCP servers", rows.filter(match));
+      show("Skills", skills.filter(match));
+      if (!rows.length && tools.status === "fulfilled")
+        list.append(
+          el(
+            "div",
+            "No apps reported. Configure connections in T3 and refresh.",
+          ),
+        );
+    };
+    search.oninput = paint;
+    paint();
+  };
+  const wait = confirm(
+    "Connected apps",
+    [
+      el("strong", target),
+      el(
+        "small",
+        "T3 reports configuration and sign-in separately. An enabled app may still require approval. Manage accounts and permissions in T3.",
+      ),
+      search,
+      button("Refresh apps", load),
+      list,
+    ],
+    "",
+  );
+  await load();
+  await wait;
+}
+$("apps").onclick = guard(dashboard);
+$("suggestions").append(button("What apps can I use?", dashboard));
 const connect = (raw) => guard(() => connectAccount(raw))();
 async function connectAccount(raw) {
   const submit = $("connect").lastElementChild;
@@ -342,13 +456,14 @@ async function canLeave() {
     (!$("ask").value.trim() && !sources.length && !picture) ||
     (await confirm(
       "Discard unsent draft?",
-      [el("div", "Switching accounts clears this draft and its attachments.")],
+      [el("div", "Continuing clears this draft and its attachments.")],
       "Discard",
     ))
   );
 }
 function lock(value) {
   locked = value;
+  if (!value && api && windowId) consumeSelection().catch(error);
   for (const id of [
     "accounts",
     "project",
@@ -362,10 +477,15 @@ function lock(value) {
     "photo",
     "actions",
     "prompts",
+    "route",
+    "voiceOpen",
+    "apps",
     "schedule",
     "ask",
   ])
     $(id).disabled = value;
+  for (const button of document.querySelectorAll(".compare-detail button"))
+    button.disabled = value || !!run;
   $("send").disabled = value || !$("project").value;
   $("send").hidden = !!run;
   $("stop").hidden = !run;
@@ -491,7 +611,7 @@ function draw(projection) {
     const n = el("div", undefined, "message " + m.role);
     if (m.role === "user") {
       const record = users.get(m);
-      n.textContent = record?.prompt ?? m.text;
+      n.textContent = originalPrompt(record?.prompt ?? m.text);
       if (record) {
         const d = el("details");
         d.append(el("summary", "Attached sources"));
@@ -508,13 +628,56 @@ function draw(projection) {
       const display = suggestion
         ? m.text.trim().split("\n").slice(0, -1).join("\n")
         : m.text;
-      n.append(answer(display));
+      const table = !m.streaming && parseTable(display);
+      if (table) {
+        // Preserve the entire answer for the existing export and selection tools.
+        const plain = el("div", display, "answer");
+        plain.hidden = true;
+        n.append(plain);
+        const prose = (text) => {
+          const block = answer(text);
+          block.className = "widget-prose";
+          n.append(block);
+        };
+        if (table.before) prose(table.before);
+        n.append(
+          comparison(table, (question) => {
+            if (locked || run) return;
+            const end = ask.value.length;
+            insert((end ? "\n" : "") + question, end, end);
+            $("route").value = "chat";
+            $("status").textContent = "Follow-up added. Review before sending.";
+          }),
+        );
+        if (table.after) prose(table.after);
+      } else n.append(answer(display));
       if (!run && !m.streaming) {
         const copy = button("Copy", async () => {
           await navigator.clipboard.writeText(display);
           copy.textContent = "Copied";
         });
-        if (display) n.append(copy);
+        if (display)
+          n.append(
+            copy,
+            button("Read aloud", () => voice.open(display)),
+          );
+        if (
+          display &&
+          related &&
+          pending.speak &&
+          m === projection.messages.at(-1)
+        ) {
+          pending.speak = false;
+          if (!document.hidden && document.hasFocus())
+            setTimeout(() => {
+              if (
+                pending?.runId === m.runId &&
+                !document.hidden &&
+                document.hasFocus()
+              )
+                voice.open(display);
+            }, 0);
+        }
         const extracts = byRun.get(m.runId) ?? (related ? pending.sources : []);
         if (extracts.length) sourceButtons(n, extracts);
       }
@@ -536,6 +699,16 @@ function draw(projection) {
     }
     nodes.push(n);
   }
+  nodes.push(
+    ...requestCards(projection, {
+      button,
+      el,
+      confirm,
+      api: () => api,
+      read,
+      active: (id) => !locked && $("thread").value === id,
+    }),
+  );
   $("messages").replaceChildren(...nodes);
   if (down) box.scrollTop = box.scrollHeight;
 }
@@ -568,7 +741,7 @@ async function read() {
     ? "Stop requested. Waiting for T3…"
     : run
       ? run.status === "waiting"
-        ? "Waiting for input. Open in T3 to respond."
+        ? "Waiting for input. Check the conversation or open T3."
         : "T3 · " + run.status + "…"
       : latest?.status === "failed"
         ? "Run failed. Check the thread in T3."
@@ -732,9 +905,61 @@ function labelFor(s, i) {
 function sourceButtons(parent, sources) {
   sources.forEach((s, i) =>
     parent.append(
-      button(labelFor(s, i), () =>
-        confirm("Source " + (i + 1), preview(s), ""),
-      ),
+      button(labelFor(s, i) + " · " + age(s.time), () => {
+        const result = el("div");
+        const compare = button("Compare with current tab", async () => {
+          try {
+            const [tab] = await chrome.tabs.query({
+              active: true,
+              currentWindow: true,
+            });
+            const matches = (url) =>
+              new URL(url).origin + new URL(url).pathname === s.url;
+            if (!tab?.url || !matches(tab.url))
+              throw Error(
+                "Open the original site and path, then grant access using the teacup.",
+              );
+            const fresh = await capture(tab.id, false, s.selection);
+            if (!matches(fresh.url))
+              throw Error("The page changed during capture.");
+            const changes = diff(s.text, fresh.text);
+            result.replaceChildren(
+              el(
+                "strong",
+                s.text === fresh.text ? "Matching text" : "Text differs",
+              ),
+              el(
+                "small",
+                "Compared with the current selection or viewport. Accounts and URL parameters can differ.",
+              ),
+              el("pre", changes || "No distinct lines added or removed."),
+            );
+            if (s.text !== fresh.text)
+              result.append(
+                button("Use updated text in draft", () => {
+                  try {
+                    addReviewed([fresh]);
+                    dialog.close("no");
+                  } catch (e) {
+                    result.textContent = e.message;
+                  }
+                }),
+              );
+          } catch (e) {
+            result.textContent = e.message;
+          }
+        });
+        return confirm(
+          "Source " + (i + 1),
+          [
+            el("small", age(s.time) + " · Page content may have changed."),
+            compare,
+            result,
+            ...preview(s),
+          ],
+          "",
+        );
+      }),
     ),
   );
 }
@@ -768,7 +993,16 @@ function chips() {
     ...sources.map((s, i) => {
       const n = el("div", undefined, "chip");
       n.append(
-        button(labelFor(s, i), () => confirm("Attachment", preview(s), "")),
+        button(labelFor(s, i) + " · " + age(s.time), () =>
+          confirm(
+            "Attachment",
+            [
+              el("small", age(s.time) + " · Page content may have changed."),
+              ...preview(s),
+            ],
+            "",
+          ),
+        ),
         button("×", () => {
           if (!locked) {
             if (
@@ -797,15 +1031,16 @@ function chips() {
       return n;
     }),
   );
-  if (picture) {
+  for (const [i, image] of (picture || []).entries()) {
     const item = el("div", undefined, "chip");
     item.append(
-      button("▧ Image", () =>
-        confirm("Image", [previewImage(picture.url)], ""),
+      button("▧ Image " + (i + 1), () =>
+        confirm("Image", [previewImage(image.url)], ""),
       ),
       button("×", () => {
         if (!locked) {
-          picture = null;
+          picture.splice(i, 1);
+          if (!picture.length) picture = null;
           chips();
         }
       }),
@@ -816,7 +1051,13 @@ function chips() {
 async function attachImage(url) {
   const selected = await crop(url, confirm);
   if (selected) {
-    picture = selected;
+    if (
+      (picture?.length || 0) >= 4 ||
+      (picture || []).reduce((n, x) => n + x.blob.size, selected.blob.size) >
+        10485760
+    )
+      throw Error("Use up to four images totaling 10 MB.");
+    picture = [...(picture || []), selected];
     chips();
   }
 }
@@ -851,14 +1092,36 @@ $("actions").onchange = () => {
     : "Control sharing off. Attach again.";
 };
 async function consumeSelection() {
-  const k = "selection" + windowId,
-    entry = (await chrome.storage.session.get(k))[k];
-  if (!entry || !api || locked) return;
-  await chrome.storage.session.remove(k);
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === entry.id && Date.now() - entry.time < 30000)
-    await attach(true);
+  if (!api || locked || run || document.querySelector("dialog[open]")) return;
+  const turn = epoch,
+    entry = await takeSelection(windowId);
+  if (!entry || turn !== epoch) return;
+  const { source, action } = entry;
+  if (action === "read") {
+    voice.open(source.text);
+    return;
+  }
+  if (
+    sources.some((s) => s.tabId === source.tabId) &&
+    !(await confirm(
+      "Replace this tab’s attachment?",
+      preview(source),
+      "Replace",
+    ))
+  )
+    return;
+  addReviewed([source]);
+  if (instructions[action])
+    insert(($("ask").value ? "\n" : "") + instructions[action]);
+  $("ask").focus();
 }
+document.addEventListener(
+  "close",
+  () => {
+    if (api && !locked) consumeSelection().catch(error);
+  },
+  true,
+);
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (
     session &&
@@ -936,7 +1199,7 @@ async function review({ source, control, action }) {
     el("strong", source.url),
     el("div", action.kind + " · " + control.role + " · " + control.name),
     el("div", control.to || ""),
-    el("pre",source.text.slice(0,1200)),
+    el("pre", source.text.slice(0, 1200)),
     el("pre", action.value),
     el(
       "div",
@@ -970,8 +1233,35 @@ async function review({ source, control, action }) {
 async function send(direct = false) {
   if (run || locked) return;
   const prompt = $("ask").value.trim();
+  if (/^@browser(?:\s|$)/i.test(prompt)) {
+    if (sources.length || picture)
+      throw Error(
+        "Remove existing attachments and choose task tabs in the planner.",
+      );
+    return browserTasks.plan(prompt.replace(/^@browser\s*/i, ""));
+  }
   if (!prompt) throw Error("Enter a question or task.");
-  const kind = direct ? undefined : intent(prompt);
+  if (!direct && $("route").value === "tabs") {
+    if (sources.length || picture)
+      throw Error(
+        "Remove attachments and select the tabs in the task planner.",
+      );
+    return browserTasks.plan(prompt);
+  }
+  if (
+    !direct &&
+    $("route").value === "auto" &&
+    !picture &&
+    !sources.length &&
+    /\b(?:compare|research|summari[sz]e|review)\b.*\b(?:tabs|open pages)\b/i.test(
+      prompt,
+    )
+  )
+    return browserTasks.plan(prompt);
+  const kind =
+    direct || ["chat", "widget"].includes($("route").value)
+      ? undefined
+      : intent(prompt);
   if (kind === "mail" && (sources.length || picture))
     throw Error(
       "Remove attachments to mark an email locally. No page content needs to be shared.",
@@ -986,6 +1276,47 @@ async function send(direct = false) {
   if (!id && (!model.instanceId || !model.model))
     throw Error("Enter the provider instance and model ID from T3.");
   if (id && !thread) throw Error("Refresh the thread first.");
+  if (
+    (connectedRequest(prompt) ||
+      [...knownApps].some((name) =>
+        prompt.toLowerCase().includes("use " + name + " "),
+      )) &&
+    !sources.length &&
+    !picture
+  ) {
+    const destination = [
+      session.name,
+      project.selectedOptions[0].text,
+      thread?.title || "New conversation",
+    ].join(" · ");
+    if (
+      !(await confirm(
+        "Use T3 chat and connected apps?",
+        [
+          el("strong", destination),
+          el("pre", prompt),
+          el(
+            "div",
+            "No page is attached. T3 may use connected accounts that differ from this browser. Verify the account and recipient before requesting changes.",
+          ),
+          el(
+            "small",
+            "Check Apps for reported sign-in status. Tea won’t retry through a different account.",
+          ),
+        ],
+        "Send to T3",
+      ))
+    )
+      return;
+    if (
+      locked ||
+      run ||
+      id !== $("thread").value ||
+      $("ask").value.trim() !== prompt
+    )
+      return;
+  }
+  const widget = !direct && $("route").value === "widget";
   const attached = [...sources];
   lock(true);
   try {
@@ -1020,7 +1351,7 @@ async function send(direct = false) {
               : []),
             el("pre", prompt),
             ...attached.flatMap(preview),
-            ...(picture ? [previewImage(picture.url)] : []),
+            ...(picture || []).map((image) => previewImage(image.url)),
           ],
           "Send to T3",
         ))
@@ -1070,12 +1401,21 @@ async function send(direct = false) {
       throw Error("Thread permissions changed.");
     const cmd = message(
       id,
-      compose(prompt, attached),
-      picture ? [await api.upload(picture.blob)] : [],
+      compose(
+        widget ? widgetPrompt(prompt, attached.length || picture) : prompt,
+        attached,
+      ),
+      await Promise.all((picture || []).map((image) => api.upload(image.blob))),
     );
     await api.dispatch(cmd);
     $("continueAction")?.remove();
-    pending = { sources: attached, messageId: cmd.messageId, time: Date.now() };
+    pending = {
+      sources: attached,
+      messageId: cmd.messageId,
+      time: Date.now(),
+      speak: $("speakReply").checked,
+    };
+    $("speakReply").checked = false;
     $("ask").value = "";
     sources = [];
     picture = null;
@@ -1432,6 +1772,29 @@ chrome.runtime.onMessage.addListener((msg) => {
   )
     $("stop").click();
 });
+import { mountVoice } from "./voice.js";
+const voice = mountVoice({
+  account: () => session,
+  insert,
+  available: () =>
+    !!session && !locked && !document.querySelector("main").hidden,
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (pending) pending.speak = false;
+    $("speakReply").checked = false;
+  }
+});
+$("route").onchange = () => {
+  $("status").textContent =
+    $("route").value === "widget"
+      ? "Compare options in Tea and request an interactive view in T3. With attachments Tea requests a table only."
+      : $("route").value === "tabs"
+        ? "Choose tabs, review the plan and approve changes."
+        : $("route").value === "chat"
+          ? "Ask T3 directly. Available apps depend on this thread. Leave page extracts off for tool requests. Review approvals in T3."
+          : "Recognized quick tasks open here. Other requests go to T3.";
+};
 await guard(async () => {
   const binding = (await chrome.commands.getAll()).find(
     (c) => c.name === "stop-run",
@@ -1468,4 +1831,25 @@ mount({
   busy: () => locked || !!run || !session,
   add: (s) => addReviewed([s]),
   addMany: addReviewed,
+});
+
+import { requestCards } from "./agent/requests.js";
+import { mountTasks } from "./agent/panel.js";
+const browserTasks = mountTasks({
+  session: () => session,
+  thread: () => thread,
+  api: () => api,
+  add: (source) => addReviewed([source]),
+  async open(project, id) {
+    if (locked || !(await canLeave())) return;
+    sources = [];
+    picture = null;
+    chips();
+    $("ask").value = "";
+    await refresh();
+    $("project").value = project;
+    models();
+    threads(id);
+    await select();
+  },
 });

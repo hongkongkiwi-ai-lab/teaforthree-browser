@@ -600,6 +600,46 @@ export function mount(bridge) {
         "Resource origin, status if available and elapsed milliseconds. No request bodies. Watching temporarily captures console error text and failed fetch/XHR status. Review for private details.",
       ),
       edit,
+      row(
+        btn("Failures only", () => {
+          edit.value = JSON.stringify(
+            {
+              url: r.url,
+              errors: r.errors,
+              recent: r.recent,
+              resources: r.resources.filter((entry) => Number(entry[2]) >= 400),
+            },
+            null,
+            2,
+          );
+        }),
+        btn("Slow resources", () => {
+          edit.value = JSON.stringify(
+            {
+              url: r.url,
+              resources: r.resources
+                .filter((entry) => parseInt(entry[3]) >= 500)
+                .sort((a, b) => parseInt(b[3]) - parseInt(a[3])),
+            },
+            null,
+            2,
+          );
+        }),
+        btn("Accessibility checks", () => {
+          edit.value = JSON.stringify(
+            {
+              url: r.url,
+              viewport: r.viewport,
+              missingAlt: r.missingAlt,
+              unlabeled: r.unlabeled,
+              headings: r.headings,
+              checks: r.checks,
+            },
+            null,
+            2,
+          );
+        }),
+      ),
       btn("Watch errors for 60 seconds", async () => {
         await run(t, "monitor", {}, documentTool, doc);
         await run(t, "watch", {}, observe, doc);
@@ -1494,12 +1534,117 @@ export function mount(bridge) {
       el("pre", logs.join("\n")),
     );
   }
+  async function timedFrames() {
+    const t = await active();
+    check(t);
+    const verify = (_op, _, url) =>
+      location.href === url &&
+      !document.hidden &&
+      ![
+        ...document.querySelectorAll(
+          "input[type=password],input[autocomplete=one-time-code]",
+        ),
+      ].some((e) => e.getClientRects().length);
+    const { doc, result: safe } = await run(t, "inspect", {}, verify);
+    if (!safe) throw Error("Choose a visible page without sign-in fields.");
+    const pending = [],
+      info = el("strong"),
+      sample = el("img");
+    info.setAttribute("role", "status");
+    sample.alt = "Latest frame";
+    let stopped = false,
+      paused = false,
+      timer;
+    const halt = () => {
+      stopped = true;
+      clearTimeout(timer);
+      dialog.removeEventListener("close", halt);
+    };
+    const finish = (reason) => {
+      if (stopped) return;
+      halt();
+      show(
+        "Review recording",
+        hint(
+          reason +
+            " Check every frame for private information before keeping it.",
+        ),
+        ...pending.map((src, i) => {
+          const img = el("img");
+          img.alt = "Recorded frame " + (i + 1);
+          img.src = src;
+          return img;
+        }),
+        ...(pending.length
+          ? [
+              btn("Keep recording", () => {
+                frames.push(...pending);
+                return media();
+              }),
+            ]
+          : []),
+        btn("Discard recording", media),
+      );
+    };
+    const tick = async () => {
+      if (stopped || paused) return;
+      try {
+        await assertTab(t);
+        if (!(await run(t, "inspect", {}, verify, doc)).result)
+          throw Error("Capture interrupted.");
+        if (stopped || paused) return;
+        const url = await screenshot(t);
+        if (!(await run(t, "inspect", {}, verify, doc)).result)
+          throw Error("Capture interrupted.");
+        if (stopped || paused) return;
+        pending.push(url);
+        sample.src = url;
+        if (pending.length + frames.length >= 12)
+          return finish("Frame limit reached.");
+        info.textContent = "● Recording · " + pending.length + " captured";
+        timer = setTimeout(tick, 1200);
+      } catch {
+        finish("Capture stopped. Check tab and permissions.");
+      }
+    };
+    const toggle = btn("Pause recording", () => {
+      paused = !paused;
+      clearTimeout(timer);
+      toggle.textContent = paused ? "Resume recording" : "Pause recording";
+      info.textContent = paused ? "Paused" : "● Recording";
+      if (!paused) timer = setTimeout(tick, 1200);
+    });
+    show(
+      "Timed demo",
+      hint(
+        "Record the entire visible area of " +
+          check(t).hostname +
+          " every 1.2 seconds, up to " +
+          (12 - frames.length) +
+          " frames. Keep sensitive information off screen. Closing this view discards this take.",
+      ),
+      btn("Start timed recording", () => {
+        show(
+          "Timed demo",
+          info,
+          toggle,
+          btn("Finish recording", () => finish("Stopped.")),
+          sample,
+        );
+        dialog.addEventListener("close", halt, { once: true });
+        info.textContent = "● Recording";
+        timer = setTimeout(tick, 1200);
+      }),
+      btn("Back", media),
+    );
+  }
   async function media() {
     show(
       "Demo frames",
       hint(
         "Capture up to 12 approved frames manually. Keep account information out of recordings. Frames are held in memory.",
       ),
+      ...(frames.length < 12 ? [btn("Timed demo", timedFrames)] : []),
       btn("Capture a frame", async () => {
         if (frames.length >= 12) throw Error("Frame limit reached.");
         const data = await screenshot();

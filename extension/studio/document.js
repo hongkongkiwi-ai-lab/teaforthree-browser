@@ -320,6 +320,26 @@ export async function documentTool(op, data = {}, urlAtReview) {
     return {
       ...info,
       resources,
+      checks: {
+        language: document.documentElement.lang || null,
+        horizontalOverflow:
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth + 1,
+        positiveTabIndex: [...document.querySelectorAll("[tabindex]")].filter(
+          (e) => e.tabIndex > 0,
+        ).length,
+        emptyLinks: [...document.links].filter(
+          (e) =>
+            visible(e) &&
+            !e.innerText.trim() &&
+            !e.getAttribute("aria-label") &&
+            !e.hasAttribute("aria-labelledby") &&
+            !e.querySelector("img[alt]"),
+        ).length,
+        duplicateIds:
+          document.querySelectorAll("[id]").length -
+          new Set([...document.querySelectorAll("[id]")].map((e) => e.id)).size,
+      },
       errors: state.errors || [],
       viewport: [innerWidth, innerHeight],
       brokenImages: [...document.images].filter(

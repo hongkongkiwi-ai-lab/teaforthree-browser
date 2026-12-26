@@ -590,3 +590,72 @@ form .remember {
 #quickTasks button {
   font-size: 13px;
 }
+.voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+  margin: 5px 0;
+}
+.voice-row button,
+.voice-row select {
+  padding: 5px 7px;
+  font-size: 12px;
+  max-width: 100%;
+}
+#voiceOpen {
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+#voiceBox h2 {
+  margin: 0;
+}
+#voiceBox p,
+#voiceBox details {
+  font-size: 13px;
+}
+#voiceInfo {
+  color: var(--muted);
+}
+#voiceBox textarea {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px;
+}
+#voiceBox label {
+  display: block;
+  margin: 10px 0;
+}
+#voiceBox :is(input, select) {
+  max-width: 100%;
+}
+#voiceBox details {
+  margin-top: 14px;
+}
+#spoken {
+  background: var(--soft);
+  color: var(--brand);
+  overflow-wrap: anywhere;
+}
+#level {
+  width: 70px;
+}
+.appList {
+  display: grid;
+  gap: 8px;
+  max-height: 45vh;
+  overflow: auto;
+}
+.appList article {
+  display: grid;
+  gap: 5px;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 9px;
+}
+.appList article button {
+  justify-self: start;
+}

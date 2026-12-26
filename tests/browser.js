@@ -65,7 +65,24 @@ const server = createServer((req, res) => {
 const wss = new WebSocketServer({ server });
 wss.on("connection", (socket) =>
   socket.on("message", (data) => {
-    const { payload: c } = JSON.parse(data);
+    const { payload: c, tag } = JSON.parse(data);
+    if (tag === "tools.list" || tag === "mcpGateway.servers") {
+      assert.equal(c.projectId, "project");
+      const value =
+        tag === "tools.list"
+          ? { mcpServers: [{ name: "Calendar", enabled: true }], skills: [] }
+          : {
+              enabled: true,
+              servers: [{ name: "Calendar", signIn: "signed-in" }],
+            };
+      return socket.send(
+        JSON.stringify({
+          _tag: "Exit",
+          requestId: "1",
+          exit: { _tag: "Success", value },
+        }),
+      );
+    }
     commands.push(c);
     if (rejectStop && c.type === "run.interrupt") {
       socket.send(
@@ -93,9 +110,16 @@ wss.on("connection", (socket) =>
         { role: "user", id: c.messageId, text: c.text, runId },
         {
           role: "assistant",
-          text: stale
-            ? 'T3_ACTION {"source":1,"kind":"click","id":"E1"}'
-            : 'Ready.\nT3_ACTION {"source":1,"kind":"fill","id":"E2","value":"Sam"}',
+          text: c.text.includes("[Tea for Three widget]")
+            ? `Two options.
+| Stay | Cost | Walk | Source | Follow-up |
+| --- | --- | --- | --- | --- |
+| Inn | $210 | 2 min | https://example.com/inn | Check baggage storage? |
+| House | $180 | 15 min | javascript:alert(1) | Check fees? |
+End of comparison.`
+            : stale
+              ? 'T3_ACTION {"source":1,"kind":"click","id":"E1"}'
+              : 'Ready.\nT3_ACTION {"source":1,"kind":"fill","id":"E2","value":"Sam"}',
           runId,
         },
       );
@@ -127,6 +151,54 @@ try {
   const page = await ctx.newPage();
   await page.goto(base + "/page");
   await page.bringToFront();
+  await panel.click("#apps");
+  await panel.waitForSelector("#detail :text('Enabled · Signed in')");
+  await panel.click("text=Use in draft");
+  assert.equal(await panel.inputValue("#ask"), "Use Calendar to ");
+  await panel.click("#send");
+  await panel.waitForSelector("h2:has-text('connected apps')");
+  await panel.click("#cancel");
+  await panel.fill("#ask", "");
+  await panel.selectOption("#route", "auto");
+  await page.bringToFront();
+  await page.evaluate(() =>
+    getSelection().selectAllChildren(document.querySelector("p")),
+  );
+  await ctx.serviceWorkers()[0].evaluate(async () => {
+    const [tab] = await chrome.tabs.query({
+      lastFocusedWindow: true,
+      active: true,
+    });
+    const [s] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => String(getSelection()),
+    });
+    const hash = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(s.result),
+        ),
+      ),
+      (v) => v.toString(16).padStart(2, "0"),
+    ).join("");
+    await chrome.storage.session.set({
+      ["selection" + tab.windowId]: {
+        id: tab.id,
+        doc: s.documentId,
+        time: Date.now(),
+        action: "explain",
+        hash,
+      },
+    });
+  });
+  await panel.waitForSelector(".chip");
+  await panel.waitForFunction(() =>
+    document.querySelector("#ask").value.includes("Explain"),
+  );
+  await panel.click(".chip button:last-child");
+  await page.evaluate(() => getSelection().removeAllRanges());
+  await panel.fill("#ask", "");
   await guidedChecks(panel, page);
   await studioChecks(panel, page);
   await panel.click("#actions");
@@ -192,6 +264,18 @@ try {
   await panel.reload();
   await panel.waitForSelector(".assistant");
   await second.close();
+  await page.bringToFront();
+  await page.evaluate(
+    () => (document.querySelector("p").textContent = "New brief"),
+  );
+  await panel.click('.assistant button:has-text("Checkout test")');
+  await panel.click("text=Compare with current tab");
+  await panel.waitForSelector("#detail :text('Text differs')");
+  assert.match(await panel.innerText("#detail"), /New brief/);
+  await panel.click("#cancel");
+  await page.evaluate(
+    () => (document.querySelector("p").textContent = "Visible project brief"),
+  );
   await panel.click('.assistant button:has-text("Second page")');
   assert.match(await panel.innerText("#detail"), /Compare this option/);
   await panel.click("#cancel");
@@ -307,6 +391,42 @@ try {
   await panel.waitForSelector(".job", { state: "detached" });
   await panel.click("#cancel");
   await panel.fill("#ask", "");
+  await panel.selectOption("#route", "widget");
+  await panel.fill("#ask", "Compare prices for hotels");
+  await panel.click("#send");
+  await panel.waitForSelector(".comparison");
+  assert.match(commands.at(-1).text, /html_render/);
+  await panel.click(".comparison button:has-text('View table')");
+  assert.equal(await panel.locator(".compare-grid tbody tr").count(), 2);
+  await panel.click(".comparison button:has-text('View cards')");
+  const count = commands.length;
+  assert.equal(await panel.innerText(".compare-detail strong"), "House");
+  assert.equal(await panel.locator(".comparison a").count(), 0);
+  await panel.selectOption(".compare-tools select", "2");
+  assert.equal(await panel.innerText(".compare-detail strong"), "Inn");
+  assert.equal(
+    await panel.getAttribute(".comparison a", "href"),
+    "https://example.com/inn",
+  );
+  await panel.click(".compare-tools button");
+  assert.equal(await panel.innerText(".compare-detail strong"), "House");
+  await panel.click(".compare-list button:has-text('Inn')");
+  await panel.fill("#ask", "Existing draft");
+  await panel.click(".compare-detail button");
+  assert.equal(
+    await panel.inputValue("#ask"),
+    "Existing draft\nCheck baggage storage?",
+  );
+  assert.equal(commands.length, count);
+  assert.equal(await panel.inputValue("#route"), "chat");
+  assert.match(
+    await panel.locator(".assistant .answer").last().innerText(),
+    /End of comparison/,
+  );
+  await panel.fill("#ask", "");
+  console.log(
+    "Pass: widget, ranking, source links, follow-up draft and export",
+  );
   const other = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/.well-known/t3/environment")

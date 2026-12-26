@@ -152,6 +152,49 @@ export async function studioChecks(panel, page) {
     await panel.getByPlaceholder("Review diagnostic data").inputValue(),
     /brokenImages/,
   );
+  await click("Accessibility checks");
+  assert.match(
+    await panel.getByPlaceholder("Review diagnostic data").inputValue(),
+    /duplicateIds/,
+  );
+  await close();
+  await tools("Demo GIF");
+  await click("Timed demo");
+  await panel.waitForSelector('#studio:has-text("without sign-in fields")');
+  await close();
+  await page.evaluate(
+    () => (document.querySelector("input[type=password]").hidden = true),
+  );
+  // Headless tabs have no toolbar grant. Stub only the pixel source.
+  await panel.evaluate(
+    () => {
+      window.captureOriginal = chrome.tabs.captureVisibleTab;
+      chrome.tabs.captureVisibleTab = async () =>
+        chrome.runtime.getURL("icon128.png");
+    },
+    null,
+    { isolatedContext: false },
+  );
+  await tools("Demo GIF");
+  await click("Timed demo");
+  await click("Start timed recording");
+  await panel.waitForSelector('#studio:has-text("1 captured")', {
+    timeout: 6000,
+  });
+  await click("Pause recording");
+  await click("Finish recording");
+  await click("Keep recording");
+  await click("Remove 1");
+  await panel.evaluate(
+    () => {
+      chrome.tabs.captureVisibleTab = window.captureOriginal;
+    },
+    null,
+    { isolatedContext: false },
+  );
+  await page.evaluate(
+    () => (document.querySelector("input[type=password]").hidden = false),
+  );
   await close();
   console.log(
     "Pass: extraction, redaction, picker, CSS undo, stale form, workflow replay guard and diagnostics.",

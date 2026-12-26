@@ -1,11 +1,21 @@
 import { chromium } from "patchright";
 import { resolve } from "node:path";
-export async function launch() {
+export async function launch({ fakeAudio = false } = {}) {
   const path = resolve(process.env.SIDECAR_TEST_EXTENSION || "extension");
   const ctx = await chromium.launchPersistentContext("", {
     channel: "chromium",
     headless: true,
-    args: ["--disable-extensions-except=" + path, "--load-extension=" + path],
+    args: [
+      ...(fakeAudio
+        ? [
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+            "--mute-audio",
+          ]
+        : []),
+      "--disable-extensions-except=" + path,
+      "--load-extension=" + path,
+    ],
   });
   try {
     const sw =

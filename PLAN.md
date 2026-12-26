@@ -4,7 +4,9 @@
 
 **Goal** — Ask about the page you are viewing, direct work across approved tabs, and continue the same task in T3 Code. Make “point at a bug, fix it in my project, prove it works” the signature workflow.
 
-**Architecture** — A Chrome Manifest V3 side panel talks to a local native messaging host. The host adapts supported T3 interfaces to a narrow protocol. The extension owns tab access and action approval. A separate, explicitly authorized coding thread handles repository work.
+**Current build** — [Supervised tasks](docs/tasks.md) use direct local T3 pairing. See [1.0 verification and limits](docs/verification-1.0.md) for tested behavior. The native host and stack below were initial proposals.
+
+**Original architecture** — A Chrome Manifest V3 side panel talks to a local native messaging host. The host adapts supported T3 interfaces to a narrow protocol. The extension owns tab access and action approval. A separate, explicitly authorized coding thread handles repository work.
 
 **Tech stack** — Proposed TypeScript, React, Vite, Chrome extension APIs, Node.js native host, shared Zod schemas, Vitest and headless Patchright. Chrome on macOS first, matching the current machine. Revisit other Chromium browsers and OS installers after validating the core loop.
 

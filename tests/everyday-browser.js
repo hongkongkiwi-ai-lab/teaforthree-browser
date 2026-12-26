@@ -24,6 +24,26 @@ try {
     "https://www.linkedin.com/*",
   );
   writeFileSync(path, JSON.stringify(manifest));
+  // Capture the URL passed to Chrome before any network redirect. Keep the
+  // synthetic job search inside the temporary extension, even on first load.
+  const html = join(dir, "panel.html");
+  writeFileSync(
+    html,
+    readFileSync(html, "utf8").replace(
+      "<head>",
+      '<head><script src="local-search.js"></script>',
+    ),
+  );
+  writeFileSync(
+    join(dir, "local-search.js"),
+    `
+    const createTab = chrome.tabs.create.bind(chrome.tabs);
+    chrome.tabs.create = options => createTab({...options,
+      url: chrome.runtime.getURL("results.html")+"#"+encodeURIComponent(options.url)
+    });
+  `,
+  );
+  writeFileSync(join(dir, "results.html"), "<p>Marketing manager • London</p>");
   process.env.SIDECAR_TEST_EXTENSION = dir;
   const browser = await launch();
   ctx = browser.ctx;
@@ -35,11 +55,6 @@ try {
       return route.fulfill({
         contentType: "text/html",
         body: '<main role="main"><h2 class="hP">Meeting tomorrow</h2><button aria-label="Not important" onclick="this.setAttribute(\'aria-label\',\'Important\')">Marker</button><button aria-label="Star">Star</button></main>',
-      });
-    if (url.hostname === "www.linkedin.com")
-      return route.fulfill({
-        contentType: "text/html",
-        body: "<p>Marketing manager • London</p>",
       });
     return route.abort();
   });
@@ -83,7 +98,13 @@ try {
   await panel.click("#ok");
   const results = await created;
   await results.waitForSelector("p");
-  assert.equal(new URL(results.url()).searchParams.get("location"), "London");
+  const destination = new URL(
+    decodeURIComponent(await results.evaluate(() => location.hash.slice(1))),
+  );
+  assert.equal(destination.origin, "https://www.linkedin.com");
+  assert.equal(destination.pathname, "/jobs/search/");
+  assert.equal(destination.searchParams.get("keywords"), "Marketing manager");
+  assert.equal(destination.searchParams.get("location"), "London");
   console.log(
     "Pass: Gmail cancellation, changed subject, confirmation, verification, already important, and LinkedIn search, using local fixtures.",
   );

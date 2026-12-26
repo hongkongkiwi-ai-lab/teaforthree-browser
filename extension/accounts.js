@@ -1,3 +1,4 @@
+import {clearAgent} from "./agent/background.js";
 import { watches, removeWatch } from "./watches.js";
 import { jobs, removeJob } from "./schedules.js";
 // Only extension pages may read persisted tokens. No Chrome sync storage.
@@ -41,6 +42,7 @@ export async function storeAccount(account) {
   await other.remove(key);
 }
 export async function forget(account) {
+  await clearAgent(account.id,true);
   for (const w of await watches(account.id)) await removeWatch(w.id);
   for (const j of await jobs(account)) await removeJob(account, j.id);
   for (const db of [memory, local]) {

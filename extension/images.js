@@ -1,11 +1,13 @@
 import { allow } from "./rules.js";
-export async function screenshot() {
+export async function screenshot(expected) {
   const [before] = await chrome.tabs.query({
     active: true,
     currentWindow: true,
   });
   if (!before?.url || !/^https?:/.test(before.url))
     throw Error("Grant this web tab using the toolbar icon first.");
+  if (expected && (expected.id !== before.id || expected.url !== before.url))
+    throw Error("Capture target changed.");
   await allow(before.url);
   const data = await chrome.tabs.captureVisibleTab(before.windowId, {
     format: "png",

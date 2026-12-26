@@ -1,6 +1,6 @@
 {
   "name": "teaforthree-browser",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Standalone Chrome sidebar for local T3 Code",
   "scripts": {
     "test": "node --test tests/*.test.js",

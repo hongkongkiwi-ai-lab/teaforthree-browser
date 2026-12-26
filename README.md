@@ -6,7 +6,21 @@
 
 <img src="docs/sidebar.png" width="300" alt="Tea for Three open in the test project, showing page and comparison prompts" align="right">
 
-A standalone Chrome side panel for the T3 Code server running on this computer. Version 0.6.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+A standalone Chrome side panel for the T3 Code server running on this computer. Version 1.0.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+
+## Supervised browser tasks
+
+Type **@browser Compare these open reports** or open **Tasks → New task**. Choose the tabs, check the exact text and approve a turn budget. Tea can keep working with the sidebar closed. **Alt+Shift+P** pauses browser tasks in this window.
+
+See the [task guide](docs/tasks.md) for the T3 bridge, skills, live context, schedules, business tools, privacy and compatibility limits. See [what was tested](docs/verification-1.0.md) for details.
+
+## Compare options in chat
+
+Choose **Use → Compare widget**, then ask a question such as “Compare these plans by monthly cost and storage.” Select a metric, change the sort order or select an option to see its trade-offs and source. **View table** shows all rows. **Add to draft** appends the suggested question and switches to T3 chat for review. Nothing sends until you send it.
+
+Tea recognizes the first compatible Markdown table in a completed reply, including past replies. Use outer pipes, a header, a dashed separator, 2–20 rows and 2–8 columns. The first column names the options. Consistent nonnegative numeric columns become bar charts. Unknown or mixed units stay as text. HTTPS links are model-provided and may be inaccurate. Copy, read aloud and exports retain the original answer.
+
+Without attachments, Compare widget also asks the T3 agent to create an interactive HTML view if its rendering tools are available. The two views share the reply data, not selections. Page extracts and images request a table only. Tea never runs agent-generated HTML. A reply without a compatible table stays as regular text.
 
 ## Start with an everyday task
 
@@ -16,6 +30,22 @@ Open the teacup and type a request or choose a task. Quick searches and the Gmai
 - **“Can you mark this email as important?”** Open one conversation in Gmail on the web, then click the teacup on that tab. Check the subject before you confirm. Tea looks for an English importance control and checks its state afterward. It never substitutes a star, sends a reply or shares the message body with T3. If Gmail hides the marker or the layout differs, use Gmail’s own controls.
 - **“Compare prices for headphones”** or **“Plan a trip to Kyoto.”** Edit the terms before opening Google Shopping or Google Search. When connected, choose **Ask T3 instead** to send your original question to the selected chat.
 - **“Explain this page.”** After pairing, open the page, click the teacup, and choose **Explain this page**. Check the attached excerpt and send it when ready.
+
+## Work with several tabs
+
+Ask “Compare these tabs” or choose **Choose tabs**. Select pages and review the plan before sharing. Check the activity log and proposed steps in **Tasks**. **Pause** suspends browser steps while a T3 turn may finish. **Take over** stops the task and switches to the task tab if its address still matches. Check for changes already in progress.
+
+Open a source below a response to see when Tea captured it. With the original page active, choose **Compare with current tab** to see added and removed lines. For a selection, select the passage again first. The comparison covers captured text only and ignores line order and duplicate counts. The site and path must match. Check the account and filters yourself. **Use updated text in draft** keeps the earlier conversation intact.
+
+## Talk to Tea and use connected apps
+
+After pairing, select **Voice → Start recording**. Allow the microphone when prompted. Choose **Finish recording**, correct the transcript, then **Insert in draft**. You still choose when to send. Hold **Alt+Shift+V** (Option+Shift+V on Mac) with the panel focused to record until release. Cancel, close or hide the panel to stop recording. A recording lasts up to two minutes. On compatible T3 servers, microphone audio streams to the paired server and provisional words can change as you speak. Some models return text only when you finish. Tea tries one reconnect during recording and can transcribe the whole recording on the same server after a dropped connection. Cancel discards provisional words. If transcription fails after a preview, check the incomplete text before using it.
+
+**Audio files and voice settings** accepts browser-decodable recordings up to 50 MB and ten minutes. File selection starts local transcription. You can save the transcript as text or prepare a summary request. Audio is processed by the paired local T3 server. Tea keeps no recording history. Set up a local speech model under T3 Settings → Voice. Language support, detection and translation depend on that model. Sending text to chat shares it with T3 and its provider.
+
+Choose **Read aloud** below a reply or read a page selection from voice settings. Playback tries local T3 Kokoro and falls back to an installed local system voice if available. You can adjust speed, pause, skip phrases or stop. **Read the next reply** is opt-in for one sent message while the panel stays visible and focused.
+
+Use **T3 chat & tools** to send typed or dictated requests directly to the selected T3 thread, even when a browser shortcut matches. For example, ask “Check my calendar for free time tomorrow and draft an email offering two slots. Wait for me before sending.” Choose **Apps** or **What apps can I use?** for a searchable list of T3’s MCP servers and skills. **Enabled** describes tool access. **Signed in** reports the gateway’s account status. Unknown status means Tea could not verify it. **Use in draft** prepares a request. Check the destination before sending, especially when browser and T3 accounts differ. Configure apps and review approval requests in T3. Access depends on the thread, provider and permissions. Leave page extracts off when requesting tool use because ordinary extracts ask the agent to answer from those sources only.
 
 ## Install with Extainium
 
@@ -28,7 +58,7 @@ On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-
 
 ## Install unpacked and pair on macOS
 
-1. Unzip [teaforthree-0.6.0.zip](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/releases/download/v0.6.0/teaforthree-0.6.0.zip) into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
+1. Unzip the local `teaforthree-1.0.0.zip` into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Pin **Tea for Three** in the Extensions menu. Open an ordinary web page and click the green teacup icon.
 4. With T3 Code running, run this command in Terminal.
@@ -50,7 +80,7 @@ The default session ends on browser restart, extension reload or expiry. Remembe
 
 ## Try it
 
-- **Ask about text.** Select a passage and right-click **Ask T3 about selection**, or click **＋ Tab** to capture a selection or visible page text. Try “Explain the main claim and quote its supporting evidence.” Review the attachment before sending. Enter sends and Shift+Enter adds a line.
+- **Ask about text.** Select a passage and right-click **Tea for Three** and choose **Ask Tea**, **Explain**, **Translate**, **Rewrite**, **Draft reply** or **Read aloud**, or click **＋ Tab** to capture a selection or visible page text. Try “Explain the main claim and quote its supporting evidence.” Review the attachment before sending. Enter sends and Shift+Enter adds a line.
 - **Compare pages.** Click the toolbar icon on each additional tab to grant access, then **＋ Tab**. Attach up to five tabs. Ask “Compare these options, cite each source and mark missing prices.” Page captures apply to one message. Previous messages remain in the T3 thread.
 - **Point out a bug.** Use the image button to capture the visible tab or choose an image. Drag to crop and review it. Describe what you expected. For project work, follow up in the thread using **Open in T3**.
 - **Review a browser step.** Turn on **Controls** before attaching a page with no selection. Ask “Highlight the export button.” A supported proposal offers **Review** and then **Apply**. Return to the original tab first. Reattach after navigation or changes. Clicks can submit forms and typing can autosave.
@@ -77,7 +107,7 @@ Click the teacup on a web page. The domain in the sidebar opens the full-page re
 - **Inspect element** reports layout and styles. Try a temporary change for 30 seconds or undo it. **Draft bug report** prepares a message for the selected T3 project. **Diagnostics** samples resource timing, available status codes, page structure and observable error events. Opt in to watch console errors and failed fetch or XHR status for 60 seconds. It cannot retrieve a complete DevTools console or network log. Review the report for private details. **Fix in T3** combines evidence with an expected text check. After loading the change on the original tab, choose **Tools → Check my fix** to see if the selected element contains that text. This check lasts only while the panel stays open.
 - **Prepare form** previews local field updates. Pages may autosave. Review each value and never enter secrets. After applying a T3 action, choose **Review updated page and continue** to bring fresh context back to the same conversation. Each message and action needs your approval.
 - **Record or replay** records up to 20 labeled clicks for two minutes in one document. Choose **Record clicks and field names** to include ordinary standalone text and search fields. Only labels and field types are saved. Supply fresh values during replay. Form controls are excluded. Use the on-page **Pause** and **Take over** controls to pause or end replay. Review the labels and paths before saving. Replay checks the target and asks for each click and its outcome. Exported Patchright drafts can trigger real actions when run. Review the script and add assertions before using it in a test environment.
-- **Demo GIF** assembles up to 12 manually approved frames in memory using [gifenc 1.0.3](extension/studio/gifenc-LICENSE.md). **Files and exports** loads a reviewed text excerpt or saves the latest rendered answer as Markdown, an HTML document or an editable slide draft for offline HTML export.
+- **Demo GIF** assembles up to 12 manually captured or timed frames in memory using [gifenc 1.0.3](extension/studio/gifenc-LICENSE.md). **Files and exports** loads a reviewed text excerpt or saves the latest rendered answer as Markdown, an HTML document or an editable slide draft for offline HTML export.
 - **Site access** lets you block page access, allow reading only or review individual changes per hostname across connections. It also manages optional Chrome permissions. Tab titles, tab grouping, history search, schedule notifications and persistent access to individual websites are opt-in. History access covers the full profile even though searches cover seven days. Chrome grants apply across connections. Notifications report submission or delivery trouble. Check T3 for results.
 - Baselines and recordings are scoped to the current connection and follow its storage lifetime. Clear them under **Site access**. Disconnecting removes both. Files, exports, screenshots and existing T3 messages may contain private information.
 

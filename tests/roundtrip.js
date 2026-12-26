@@ -35,6 +35,10 @@ try {
   );
   await panel.click("#ok");
   await panel.waitForSelector(".chip");
+  await panel.setInputFiles("#file", "extension/icon128.png");
+  await panel.waitForSelector("dialog[open] canvas");
+  await panel.click("#ok");
+  await panel.waitForSelector(".chip:nth-child(2)");
   await panel.fill(
     "#ask",
     compose("Synthetic question", [
@@ -112,6 +116,46 @@ try {
   console.log(
     "Pass: archived source mapping and alarm-triggered text-only turn in a separate thread.",
   );
+  await panel.waitForSelector("#send");
+  await panel.selectOption("#route", "widget");
+  await panel.fill("#ask", "Compare plans");
+  await panel.click("#send");
+  await panel.waitForSelector(".comparison");
+  await panel.reload();
+  await panel.waitForSelector(".comparison");
+  assert.equal(await panel.innerText(".compare-detail strong"), "Basic");
+  assert.equal(
+    await panel.locator(".user").last().innerText(),
+    "Compare plans",
+  );
+  console.log("Pass: T3 widget data restored after reload.");
+  const { createServer } = await import("node:http");
+  const fixture = createServer((req, res) =>
+    res.end("<!doctype html><title>Local report</title><p>Task sample</p>"),
+  );
+  try {
+    await new Promise((resolve) => fixture.listen(0, "127.0.0.1", resolve));
+    const tab = await ctx.newPage();
+    await tab.goto("http://127.0.0.1:" + fixture.address().port + "/");
+    await tab.bringToFront();
+    await panel.selectOption("#thread", "");
+    await panel.fill("#provider", "codex");
+    await panel.fill("#slug", "gpt-5.4");
+    await panel.fill("#ask", "@browser Review the report");
+    await panel.click("#send");
+    await panel
+      .getByRole("button", { name: "Review plan", exact: true })
+      .click();
+    await panel
+      .getByRole("button", { name: "Approve plan", exact: true })
+      .click();
+    await panel.waitForSelector('#tasks:has-text("Synthetic answer")', {
+      timeout: 30000,
+    });
+    console.log("Pass: agent in service worker completed against isolated T3.");
+  } finally {
+    fixture.close();
+  }
   console.log(
     "Real T3 test instance: two replies from fixture provider, conversation restored.",
   );

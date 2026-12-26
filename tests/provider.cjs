@@ -111,7 +111,9 @@ require("readline")
       const item = {
         type: "agentMessage",
         id: crypto.randomUUID(),
-        text: "Synthetic answer",
+        text: JSON.stringify(params.input ?? []).includes("[Tea for Three widget]")
+          ? "| Plan | Cost |\n| --- | --- |\n| Basic | 10 |\n| Plus | 20 |"
+          : "Synthetic answer",
         phase: "final_answer",
       };
       setTimeout(() => {

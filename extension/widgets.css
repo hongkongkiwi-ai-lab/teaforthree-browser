@@ -1,0 +1,98 @@
+.comparison {
+  white-space: normal;
+  margin-block: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 12px;
+  font-size: 13px;
+}
+.compare-tools,
+.comparison .compare-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.compare-tools {
+  margin-bottom: 8px;
+}
+.compare-tools select {
+  flex: 1;
+}
+.comparison button {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.comparison .compare-list {
+  max-height: 230px;
+  overflow-y: auto;
+}
+.comparison .compare-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  margin: 0 0 3px;
+  white-space: normal;
+  text-align: left;
+  border-color: transparent;
+  font-size: 13px;
+  gap: 4px;
+}
+.comparison button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.comparison i {
+  grid-column: 1/-1;
+  height: 5px;
+  background: var(--brand);
+  border-radius: 6px;
+  opacity: 0.4;
+}
+.comparison [aria-pressed="true"] i {
+  opacity: 1;
+}
+.compare-detail {
+  padding: 10px 3px;
+  border-bottom: 1px solid var(--line);
+}
+.compare-detail p {
+  margin: 8px 0;
+}
+.compare-detail a,
+.comparison summary {
+  color: var(--brand);
+}
+.comparison summary {
+  cursor: pointer;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.compare-grid {
+  overflow: auto;
+  max-height: 320px;
+}
+.compare-grid table {
+  border-collapse: collapse;
+}
+.compare-grid th,
+.compare-grid td {
+  min-width: 85px;
+  text-align: left;
+  vertical-align: top;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.compare-grid th {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+}
+.comparison > button {
+  margin-top: 8px;
+}
+.comparison [hidden] {
+  display: none;
+}
