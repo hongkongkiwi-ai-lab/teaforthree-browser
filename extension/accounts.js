@@ -6,6 +6,12 @@ import { jobs, removeJob } from "./schedules.js";
 const local = chrome.storage.local,
   memory = chrome.storage.session;
 const prefix = "connection:";
+let expiredAccounts = [];
+export function consumeExpiredAccounts() {
+  const list = expiredAccounts;
+  expiredAccounts = [];
+  return list;
+}
 export async function connections() {
   const persistent = typeof local.setAccessLevel === "function";
   if (persistent)
@@ -22,6 +28,7 @@ export async function connections() {
   for (const [key, a] of Object.entries({ ...saved, ...live })) {
     if (!key.startsWith(prefix)) continue;
     if (a.expires <= Date.now()) {
+      expiredAccounts.push({ name: a.name || a.label || "T3", origin: a.origin || "" });
       await forget(a);
       continue;
     }

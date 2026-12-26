@@ -11,6 +11,7 @@ export SIDECAR_TEST_EXTENSION="$folder"
 npm test
 npm run e2e
 node tests/everyday-browser.js
+node tests/connection-browser.js
 node tests/voice-browser.js
 node tests/regression.js
 node tests/transfers-browser.js

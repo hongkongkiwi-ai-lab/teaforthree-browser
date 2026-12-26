@@ -33,6 +33,7 @@ execFileSync(
     "everyday.js",
     "rules.js",
     "accounts.js",
+    "connection.js",
     "worker.js",
     "pdf/LICENSE",
     "pdf/pdf.min.mjs",

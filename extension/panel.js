@@ -11,11 +11,19 @@ import { originalPrompt, widgetPrompt } from "./widgets.js";
 import { jobs, schedule, removeJob } from "./schedules.js";
 import {
   connections,
+  consumeExpiredAccounts,
   storeAccount,
   forget,
   selected,
   activate,
 } from "./accounts.js";
+import {
+  CONNECTION_STATES,
+  classifyConnectionError,
+  validatePairInput,
+  formatExpiry,
+  connectionBadge,
+} from "./connection.js";
 let accounts = [],
   viewKey,
   promptKey;
@@ -53,7 +61,7 @@ function guard(fn) {
 const dialog = document.querySelector("dialog");
 function confirm(title, nodes, ok = "Continue") {
   if (dialog.open) return Promise.resolve(false);
-  document.querySelector("h2").textContent = title;
+  dialog.querySelector("h2").textContent = title;
   $("detail").replaceChildren(...nodes);
   $("ok").textContent = ok;
   $("ok").hidden = !ok;
@@ -274,7 +282,7 @@ async function everyday(kind, text = "") {
   guidance(
     connected
       ? "Check the results, sign in yourself if needed, then click the Tea toolbar icon on the results tab."
-      : "Search opened. Connect below if you’d like help comparing results.",
+      : "Search opened. Connect to T3 above if you’d like help comparing results.",
     ...(connected ? [review] : []),
   );
 }
@@ -301,12 +309,31 @@ $("copy").onclick = guard(async () => {
     $("command").textContent.trim().replace(/\s+/g, " "),
   );
   $("copy").textContent = "Copied";
+  setTimeout(() => {
+    if ($("copy").textContent === "Copied") $("copy").textContent = "Copy";
+  }, 2000);
   $("link").focus();
 });
+function updateLinkHint(raw) {
+  const hint = $("linkHint");
+  if (!hint) return;
+  const check = validatePairInput(raw);
+  if (check.empty) {
+    hint.hidden = true;
+    hint.textContent = "";
+    delete hint.dataset.tone;
+    return;
+  }
+  hint.hidden = false;
+  hint.textContent = check.text;
+  hint.dataset.tone = check.tone;
+}
+$("link").oninput = () => updateLinkHint($("link").value);
 $("link").onpaste = (event) => {
   const text = event.clipboardData.getData("text/plain");
   if (!text) return;
   event.preventDefault();
+  updateLinkHint(text);
   connect(text);
 };
 $("connect").onsubmit = (e) => {
@@ -421,6 +448,141 @@ async function dashboard() {
 }
 $("apps").onclick = guard(dashboard);
 $("suggestions").append(button("What apps can I use?", dashboard));
+let connState = CONNECTION_STATES.DISCONNECTED;
+let repairingAccount = null;
+function setSetupNotice(title, detail) {
+  const box = $("setupNotice");
+  if (!box) return;
+  if (!title && !detail) {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  const nodes = [];
+  if (title) nodes.push(el("strong", title));
+  if (detail) nodes.push(el("div", detail));
+  box.replaceChildren(...nodes);
+  box.hidden = false;
+}
+function openSetupMode({
+  title = "Connect to T3 Code",
+  noticeTitle = "",
+  noticeDetail = "",
+  repairAccount = null,
+  showQuickStart = false,
+  showNickname = false,
+  showBack = false,
+} = {}) {
+  repairingAccount = repairAccount;
+  ask.value = "";
+  rememberDraft();
+  draftKey = undefined;
+  sources = [];
+  picture = null;
+  chips();
+  stopLive();
+  clearTimeout(timer);
+  epoch++;
+  document.querySelector("main").hidden = true;
+  $("new").hidden = $("settings").hidden = true;
+  guide.hidden = true;
+  $("quickStart").hidden = !showQuickStart;
+  $("setupTitle").textContent = title;
+  $("setup").hidden = false;
+  $("nickname").hidden = !showNickname;
+  $("back").hidden = !showBack;
+  if (repairAccount) {
+    $("remember").checked = !!repairAccount.remember;
+  }
+  setSetupNotice(noticeTitle, noticeDetail);
+  updateLinkHint("");
+  setConnectionState(CONNECTION_STATES.DISCONNECTED);
+  if (showNickname) $("nickname").focus();
+  else $("link").focus();
+}
+function setConnectionState(state, info = null) {
+  connState = state;
+  const badge = $("connBadge");
+  if (badge) {
+    const view = connectionBadge(state, session);
+    badge.textContent = view.label;
+    badge.dataset.tone = view.tone;
+    badge.title = view.title;
+  }
+  const banner = $("connBanner");
+  if (!banner) return;
+  if (
+    state === CONNECTION_STATES.CONNECTED ||
+    state === CONNECTION_STATES.DISCONNECTED ||
+    state === CONNECTION_STATES.CONNECTING
+  ) {
+    banner.hidden = true;
+    banner.replaceChildren();
+    return;
+  }
+  const title =
+    info?.title ||
+    (state === CONNECTION_STATES.AUTH_EXPIRED
+      ? "T3 session expired or revoked"
+      : state === CONNECTION_STATES.NO_PROJECTS
+        ? "No projects in T3 Code yet"
+        : "Cannot reach local T3");
+  const detail =
+    info?.detail ||
+    (state === CONNECTION_STATES.AUTH_EXPIRED
+      ? "Run t3 pair and reconnect with a fresh pairing link."
+      : state === CONNECTION_STATES.NO_PROJECTS
+        ? "Open or create a project in T3 Code, then click Retry."
+        : "Check that T3 Code is running on this computer, then retry or reconnect.");
+  banner.dataset.tone =
+    state === CONNECTION_STATES.AUTH_EXPIRED ? "err" : "warn";
+  const actions = el("div", undefined, "conn-banner-actions");
+  if (info ? info.canRetry : state !== CONNECTION_STATES.AUTH_EXPIRED) {
+    const retryBtn = button("Retry", async () => {
+      await refresh(true);
+    });
+    retryBtn.className = "primary";
+    actions.append(retryBtn);
+  }
+  if (info ? info.canRepair : state !== CONNECTION_STATES.NO_PROJECTS) {
+    const repairBtn = button("Reconnect", async () => {
+      if (!(await canLeave())) return;
+      openSetupMode({
+        title: "Reconnect " + (session?.name || session?.label || "T3"),
+        noticeTitle: title,
+        noticeDetail:
+          "Run t3 pair in Terminal and paste the new link below to update this account without losing boards or prompts.",
+        repairAccount: session,
+        showQuickStart: false,
+        showNickname: false,
+        showBack: true,
+      });
+    });
+    if (!actions.childElementCount) repairBtn.className = "primary";
+    actions.append(repairBtn);
+  }
+  if (session && state !== CONNECTION_STATES.NO_PROJECTS) {
+    actions.append(
+      button("Disconnect", async () => {
+        ask.value = "";
+        rememberDraft();
+        await forget(session);
+        location.reload();
+      }),
+    );
+  }
+  banner.replaceChildren(el("strong", title), el("p", detail), actions);
+  banner.hidden = false;
+}
+if ($("connBadge")) {
+  $("connBadge").onclick = () => {
+    if (session && !document.querySelector("main").hidden) {
+      $("settings").click();
+    } else if (!$("setup").hidden) {
+      $("link").focus();
+    }
+  };
+}
 const connect = (raw) => guard(() => connectAccount(raw))();
 async function connectAccount(raw) {
   const submit = $("connect").lastElementChild;
@@ -428,22 +590,43 @@ async function connectAccount(raw) {
   submit.disabled = true;
   submit.textContent = "Connecting…";
   $("link").value = "";
+  updateLinkHint("");
+  setConnectionState(CONNECTION_STATES.CONNECTING);
   try {
     const fresh = await pair(raw);
-    const requested = $("nickname").value.trim();
-    const base = requested || fresh.label || fresh.origin;
-    let name = base,
-      i = 2;
-    while (accounts.some((a) => a.name === name))
-      name = base + " (" + i++ + ")";
-    const account = {
-      ...fresh,
-      id: uuid(),
-      name,
-      remember: $("remember")?.checked ?? false,
-    };
+    const remember = $("remember")?.checked ?? false;
+    let account;
+    if (repairingAccount) {
+      account = {
+        ...repairingAccount,
+        ...fresh,
+        id: repairingAccount.id,
+        name: repairingAccount.name || fresh.label || fresh.origin,
+        remember,
+      };
+      repairingAccount = null;
+    } else {
+      const requested = $("nickname").value.trim();
+      const base = requested || fresh.label || fresh.origin;
+      let name = base,
+        i = 2;
+      while (accounts.some((a) => a.name === name))
+        name = base + " (" + i++ + ")";
+      account = {
+        ...fresh,
+        id: uuid(),
+        name,
+        remember,
+      };
+    }
+    setSetupNotice("", "");
     await storeAccount(account);
     await activate(account, windowId);
+  } catch (e) {
+    setConnectionState(CONNECTION_STATES.DISCONNECTED);
+    const info = classifyConnectionError(e);
+    setSetupNotice(info.title, info.detail);
+    throw e;
   } finally {
     submit.disabled = false;
     submit.textContent = "Connect to T3";
@@ -696,11 +879,19 @@ async function refresh(restore = false) {
       )
     )
       $("project").value = choice?.project || project;
-    if (!$("project").value)
-      throw Error("Add a project in T3 Code, then refresh.");
+    if (!$("project").value) {
+      const err = Error("Add a project in T3 Code, then refresh.");
+      err.code = "NO_PROJECTS";
+      throw err;
+    }
+    setConnectionState(CONNECTION_STATES.CONNECTED);
     models();
     threads(choice?.id || id);
     await select();
+  } catch (e) {
+    const info = classifyConnectionError(e);
+    setConnectionState(info.state, info);
+    throw e;
   } finally {
     lock(false);
   }
@@ -1437,8 +1628,15 @@ async function checkForUpdates() {
   checking = true;
   try {
     await read(true);
-  } catch {
+  } catch (e) {
     lastProjection = undefined;
+    const info = classifyConnectionError(e);
+    if (
+      info.state === CONNECTION_STATES.AUTH_EXPIRED ||
+      info.state === CONNECTION_STATES.OFFLINE
+    ) {
+      setConnectionState(info.state, info);
+    }
     $("status").textContent =
       "T3 refresh failed. Retrying while this conversation is open.";
   } finally {
@@ -1457,6 +1655,13 @@ async function read(background = false) {
     p = await api.thread(id);
   } catch (e) {
     if (turn !== epoch || serial !== readSerial) return;
+    const info = classifyConnectionError(e);
+    if (
+      info.state === CONNECTION_STATES.AUTH_EXPIRED ||
+      info.state === CONNECTION_STATES.OFFLINE
+    ) {
+      setConnectionState(info.state, info);
+    }
     if (!background && (run || pending || !thread)) {
       clearTimeout(timer);
       const seconds = Math.min(30, 2 ** Math.min(5, failures++));
@@ -1468,6 +1673,8 @@ async function read(background = false) {
   }
   if (turn !== epoch || serial !== readSerial) return;
   failures = 0;
+  if (connState !== CONNECTION_STATES.CONNECTED)
+    setConnectionState(CONNECTION_STATES.CONNECTED);
   if (
     background &&
     (locked ||
@@ -1597,33 +1804,49 @@ $("settings").onclick = guard(async () => {
     $("accounts").selectedOptions[0].text = newName;
     dialog.close();
   });
+  const repair = button("Reconnect / Re-pair", async () => {
+    dialog.close();
+    await new Promise((r) => setTimeout(r, 0));
+    if (!(await canLeave())) return;
+    openSetupMode({
+      title: "Reconnect " + (session.name || session.label),
+      noticeTitle: "Refreshing pairing token",
+      noticeDetail:
+        "Run t3 pair in Terminal and paste the new link below to update this account in place.",
+      repairAccount: session,
+      showQuickStart: false,
+      showNickname: false,
+      showBack: true,
+    });
+  });
   const add = button("＋ Add account", async () => {
     dialog.close();
     await new Promise((r) => setTimeout(r, 0));
     if (!(await canLeave())) return;
-    ask.value = "";
-    rememberDraft();
-    draftKey = undefined;
-    sources = [];
-    picture = null;
-    chips();
-    stopLive();
-    clearTimeout(timer);
-    epoch++;
-    document.querySelector("main").hidden = true;
-    $("new").hidden = $("settings").hidden = true;
-    guide.hidden = true;
-    $("quickStart").hidden = true;
-    $("setupTitle").textContent = "Add T3 account";
-    $("setup").hidden = $("nickname").hidden = $("back").hidden = false;
-    $("nickname").focus();
+    openSetupMode({
+      title: "Add T3 account",
+      showQuickStart: false,
+      showNickname: true,
+      showBack: true,
+    });
   });
+  const badgeInfo = connectionBadge(connState, session);
+  const meta = el("div", undefined, "acct-meta");
+  for (const [k, v] of [
+    ["Status", badgeInfo.label],
+    ["Server", session.origin],
+    ["Token", formatExpiry(session.expires)],
+  ]) {
+    const row = el("div");
+    row.append(el("span", k), el("strong", v));
+    meta.append(row);
+  }
   if (
     await confirm(
       "Account settings",
       [
         el("strong", session.label + " · T3 " + session.version),
-        el("div", session.origin),
+        meta,
         name,
         label,
         el(
@@ -1631,6 +1854,7 @@ $("settings").onclick = guard(async () => {
           "Remembering stores the token, boards and widget progress on disk. Changing this setting moves boards and progress and reloads open Tea panels. Shared copies stay on this Mac until revoked.",
         ),
         save,
+        repair,
         add,
         el(
           "small",
@@ -2838,6 +3062,7 @@ await guard(async () => {
     $("remember").parentElement.textContent =
       "Pairing lasts for this browser session.";
   accounts = await connections();
+  const expired = consumeExpiredAccounts();
   session = await selected(accounts, windowId);
   if (session) {
     const legacy = (await chrome.storage.local.get("prompts")).prompts;
@@ -2846,7 +3071,20 @@ await guard(async () => {
       await chrome.storage.local.remove("prompts");
     }
   }
-  if (session && session.expires > Date.now()) await start();
+  if (session && session.expires > Date.now()) {
+    await start();
+  } else {
+    setConnectionState(CONNECTION_STATES.DISCONNECTED);
+    if (expired.length) {
+      const names = expired.map((a) => a.name || a.label).join(", ");
+      setSetupNotice(
+        "Previous T3 session expired",
+        "Pairing for " +
+          names +
+          " expired and was cleared. Run t3 pair in Terminal and paste a fresh link to reconnect.",
+      );
+    }
+  }
 })();
 
 import { mount } from "./studio/studio.js";

@@ -37,12 +37,14 @@ async function request(origin, path, token, body) {
       signal: AbortSignal.timeout(12000),
     });
   } catch {
-    throw Error(
+    const err = Error(
       "Cannot reach local T3. Check that T3 Code is running and the port is correct.",
     );
+    err.code = "OFFLINE";
+    throw err;
   }
-  if (!r.ok)
-    throw Error(
+  if (!r.ok) {
+    const err = Error(
       r.status === 401 || r.status === 403
         ? "Pairing expired or access denied. Create a fresh link."
         : "T3 returned HTTP " +
@@ -50,13 +52,25 @@ async function request(origin, path, token, body) {
             " for " +
             path.split("/").slice(0, 4).join("/"),
     );
+    err.status = r.status;
+    err.code =
+      r.status === 401 || r.status === 403
+        ? "AUTH_EXPIRED"
+        : r.status >= 500
+          ? "OFFLINE"
+          : "HTTP_ERROR";
+    throw err;
+  }
   return r.json();
 }
 export async function pair(input) {
   const { origin, token } = parsePair(input);
   const info = await request(origin, "/.well-known/t3/environment");
-  if (info.orchestrationProtocolVersion !== 2)
-    throw Error("This extension requires T3 orchestration protocol 2.");
+  if (info.orchestrationProtocolVersion !== 2) {
+    const err = Error("This extension requires T3 orchestration protocol 2.");
+    err.code = "PROTOCOL_MISMATCH";
+    throw err;
+  }
   const scope = "orchestration:read orchestration:operate";
   const data = await request(
     origin,

@@ -579,13 +579,228 @@ form .remember {
 }
 #localTask input {
   flex: 1;
-  width: 0;
+  min-width: 0;
+  width: auto;
 }
-#setup:has(#quickStart:not([hidden])) .brew {
-  width: 66px;
+#localTask button {
+  width: auto;
+  flex: none;
+  padding: 7px 14px;
 }
-#setup:has(#quickStart:not([hidden])) {
-  margin: 0 auto;
+.conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.conn-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.conn-badge[data-tone="ok"] {
+  color: #166534;
+  border-color: #86efac;
+  background: #dcfce7;
+}
+.conn-badge[data-tone="ok"]::before {
+  background: #16a34a;
+}
+.conn-badge[data-tone="warn"] {
+  color: #92400e;
+  border-color: #fcd34d;
+  background: #fef3c7;
+}
+.conn-badge[data-tone="warn"]::before {
+  background: #d97706;
+}
+.conn-badge[data-tone="err"] {
+  color: #991b1b;
+  border-color: #fca5a5;
+  background: #fee2e2;
+}
+.conn-badge[data-tone="err"]::before {
+  background: #dc2626;
+}
+@media (prefers-color-scheme: dark) {
+  .conn-badge[data-tone="ok"] {
+    color: #86efac;
+    border-color: #166534;
+    background: #14532d66;
+  }
+  .conn-badge[data-tone="warn"] {
+    color: #fde68a;
+    border-color: #92400e;
+    background: #78350f66;
+  }
+  .conn-badge[data-tone="err"] {
+    color: #fca5a5;
+    border-color: #991b1b;
+    background: #7f1d1d66;
+  }
+}
+.setup-card {
+  display: grid;
+  gap: 8px;
+}
+.setup-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.setup-hero .brew {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  flex: none;
+}
+.setup-hero h1 {
+  font-size: 20px;
+  margin: 2px 0 0;
+}
+.setup-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.setup-notice {
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #f59e0b66;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.setup-notice strong {
+  display: block;
+  margin-bottom: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  .setup-notice {
+    background: #78350f55;
+    color: #fde68a;
+  }
+}
+.setup-steps {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.setup-steps code {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  word-break: break-all;
+}
+.link-hint {
+  font-size: 12px;
+  margin-top: -4px;
+  color: var(--muted);
+}
+.link-hint[data-tone="ok"] {
+  color: #16a34a;
+}
+.link-hint[data-tone="warn"] {
+  color: #b45309;
+}
+.setup-help {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.setup-help summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.setup-help ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+#quickStart h2 {
+  font-size: 16px;
+  margin: 4px 0;
+}
+.conn-banner {
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid #f59e0b80;
+  background: #fef3c7;
+  color: #78350f;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.conn-banner[data-tone="err"] {
+  border-color: #ef444480;
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+.conn-banner[data-tone="info"] {
+  border-color: var(--line);
+  background: var(--soft);
+  color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  .conn-banner {
+    background: #78350f55;
+    color: #fde68a;
+  }
+  .conn-banner[data-tone="err"] {
+    background: #7f1d1d55;
+    color: #fecaca;
+  }
+}
+.conn-banner strong {
+  font-size: 13px;
+}
+.conn-banner p {
+  margin: 0;
+  line-height: 1.4;
+}
+.conn-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.conn-banner-actions button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.acct-meta {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--soft);
+  font-size: 12px;
+}
+.acct-meta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 #quickTasks button {
   font-size: 13px;

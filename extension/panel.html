@@ -11,7 +11,16 @@
     <header>
       <div class="brand">
         <img src="icon48.png" width="29" height="29" alt="" />
-        Tea for Three <small>Unofficial</small>
+        Tea for Three
+        <button
+          id="connBadge"
+          type="button"
+          class="conn-badge"
+          data-tone="idle"
+          title="Connect to a local T3 Code server to chat and run workflows."
+        >
+          Not connected
+        </button>
       </div>
       <button id="new" class="icon" title="New conversation" hidden>＋</button
       ><button id="settings" class="icon" title="Connection settings" hidden>
@@ -19,10 +28,87 @@
       </button>
     </header>
     <section id="setup">
-      <img class="brew" src="brew.svg" alt="" />
+      <div class="setup-card">
+        <div class="setup-hero">
+          <img class="brew" src="brew.svg" alt="" />
+          <div>
+            <div class="kicker">LOCAL T3 CONNECTION</div>
+            <h1 id="setupTitle">Connect to T3 Code</h1>
+          </div>
+        </div>
+        <p class="setup-sub">
+          An independent sidebar for T3 Code (unofficial). Connects directly on
+          this computer — your token stays local.
+        </p>
+        <div id="setupNotice" class="setup-notice" hidden role="status"></div>
+        <ol class="setup-steps">
+          <li>
+            <div class="step-head">
+              <span>Run this in Terminal while T3 Code is running:</span>
+              <button id="copy" type="button">Copy</button>
+            </div>
+            <!-- prettier-ignore -->
+            <code id="command"
+              >t3 pair --scope orchestration:read --scope orchestration:operate --label TeaForThree</code
+            >
+          </li>
+          <li>
+            Paste the <b>Pairing URL</b> or full Terminal output below to
+            connect automatically. Keep it private.
+          </li>
+        </ol>
+        <form id="connect">
+          <input
+            id="nickname"
+            hidden
+            placeholder="Account name (e.g. Work)"
+            aria-label="Account name"
+            maxlength="40"
+          />
+          <input
+            id="link"
+            aria-label="Pairing URL"
+            autocomplete="off"
+            spellcheck="false"
+            type="password"
+            placeholder="http://127.0.0.1:…/pair#token=…"
+            required
+          />
+          <div id="linkHint" class="link-hint" role="status" hidden></div>
+          <label class="remember"
+            ><input type="checkbox" id="remember" /> Remember this browser</label
+          >
+          <button class="primary">Connect to T3</button>
+        </form>
+        <p class="muted">
+          Grants access to read and operate T3 threads. Remembering saves an
+          access token in this browser profile until expiry or disconnect.
+          Otherwise it lasts only for this browser session.
+        </p>
+        <details class="setup-help">
+          <summary>Need help connecting?</summary>
+          <ul>
+            <li>Make sure T3 Code is open and running locally.</li>
+            <li>
+              Pairing links expire quickly and are single-use — run
+              <code>t3 pair</code> again if a link fails.
+            </li>
+            <li>
+              Only local <code>127.0.0.1</code> / <code>localhost</code> T3
+              servers on this computer are accepted.
+            </li>
+          </ul>
+        </details>
+        <button id="back" hidden>Back to account</button>
+      </div>
       <div id="quickStart">
-        <h1>What can I help with?</h1>
-        <p>Try a quick task without connecting an account.</p>
+        <hr />
+        <div class="kicker">OFFLINE QUICK TOOLS</div>
+        <h2>Use without connecting</h2>
+        <p class="muted">
+          T3 isn't connected yet, so AI chat is unavailable. You can still run
+          quick local browser helpers below.
+        </p>
         <form id="localTask">
           <input
             aria-label="Quick request"
@@ -32,58 +118,16 @@
           /><button class="primary">Go</button>
         </form>
         <div id="quickTasks"></div>
-        <hr />
       </div>
-      <div class="kicker">FOR CHAT AND SUMMARIES</div>
-      <h1 id="setupTitle">Connect to T3 Code</h1>
-      <p>
-        An independent sidebar for T3 Code. Unofficial and unaffiliated with T3
-        Tools, Inc. Connect directly on this computer.
-      </p>
-      <ol>
-        <li>Copy this command into Terminal and run it.</li>
-      </ol>
-      <div class="code">
-        <!-- prettier-ignore -->
-        <code id="command"
-          >t3 pair --scope orchestration:read --scope orchestration:operate --label TeaForThree</code
-        ><button id="copy">Copy</button>
-      </div>
-      <p>
-        2. Paste the <b>Pairing URL</b> or Terminal output to connect
-        automatically. Keep it private.
-      </p>
-      <form id="connect">
-        <input
-          id="nickname"
-          hidden
-          placeholder="Account name (e.g. Work)"
-          aria-label="Account name"
-          maxlength="40"
-        />
-        <label class="remember"
-          ><input type="checkbox" id="remember" /> Remember this browser</label
-        >
-        <input
-          id="link"
-          aria-label="Pairing URL"
-          autocomplete="off"
-          type="password"
-          placeholder="http://127.0.0.1:…/pair#token=…"
-          required
-        />
-
-        <button class="primary">Connect to T3</button>
-      </form>
-      <p class="muted">
-        Grants access to read and operate T3 threads. Remembering saves an
-        access token in this browser profile until expiry or disconnect.
-        Otherwise it lasts only for this browser session.
-      </p>
-      <button id="back" hidden>Back to account</button>
     </section>
     <div id="guide" hidden role="status"></div>
     <main hidden>
+      <section
+        id="connBanner"
+        class="conn-banner"
+        hidden
+        role="alert"
+      ></section>
       <select id="accounts" aria-label="T3 account" hidden></select>
       <div class="toolbar">
         <select aria-label="Project" id="project"></select
