@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Fetch exact SHA-256 revision
@@ -21,7 +21,7 @@ jobs:
           git fetch --depth=1 --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
@@ -59,7 +59,7 @@ jobs:
   draft:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [build, safari]
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     timeout-minutes: 5
     permissions:
       contents: write

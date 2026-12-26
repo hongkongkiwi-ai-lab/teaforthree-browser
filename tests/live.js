@@ -6,6 +6,10 @@ export async function launch({ fakeAudio = false } = {}) {
     channel: "chromium",
     headless: true,
     args: [
+      // The fixture keeps the target foregrounded while driving the sidebar in another tab.
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-backgrounding-occluded-windows",
       ...(fakeAudio
         ? [
             "--use-fake-device-for-media-stream",
