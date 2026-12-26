@@ -131,6 +131,10 @@ Click the teacup on a web page. The domain in the sidebar opens the full-page re
 - With the panel visible, **Alt+Shift+X** (Option+Shift+X on Mac) opens the stop confirmation for the current run. If the shortcut is unavailable, set it in Chrome’s extension shortcuts. Tea checks the run again before interrupting. Wait for the final T3 status.
 - After Apply, Tea checks the field value or reports a change in the clicked control or URL. A change alone cannot confirm a submission. Verify the result on the page, particularly after navigation.
 
+### Hands-free Live Voice mode
+
+Live Voice mode is disabled and hidden by default. Open **Voice → Audio files and voice settings** and check **Enable Live Voice mode** to show the **Live** button (**Alt+Shift+L**). Live mode supplements T3's built-in voice panel using T3's existing local `/ws/voice`, `/api/voice/transcribe`, and `/api/voice/synthesis/local/stream` endpoints with a 320ms `AudioWorklet` pre-roll buffer, adaptive noise-floor VAD, streaming sentence-by-sentence playback (with automatic system voice fallback), and barge-in interruption (**Skip**, **Mute**, **End**, or **Esc**).
+
 ### Schedule a T3 task
 
 Write a text-only draft and choose **Schedules**. Review the account, project, provider, model and prompt. Choose a future local time, optionally repeat daily and click **Schedule prompt**. The draft stays in place. Each occurrence starts a fresh approval-required conversation. The agent can use tools, spend provider credits and wait for approval. Tea does not automatically attach tabs, capture screenshots or apply browser actions. The new Chrome permission is `alarms`.

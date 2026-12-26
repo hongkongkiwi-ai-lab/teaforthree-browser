@@ -488,6 +488,7 @@ function lock(value) {
     "prompts",
     "route",
     "voiceOpen",
+    "liveOpen",
     "apps",
     "schedule",
     "ask",
@@ -759,6 +760,7 @@ async function select(moving = false) {
   $("continueAction")?.remove();
   run = null;
   interrupting = null;
+  if (liveSession?.isRunning()) liveSession.stop();
   $("status").classList.remove("running");
   pending = null;
   thread = null;
@@ -1513,6 +1515,20 @@ async function read(background = false) {
         : latest?.status || "Ready";
   updateLive(id, p);
   lock(locked);
+  if (liveSession?.isRunning()) {
+    const assistantMsgs = (p.messages || []).filter(
+      (m) => m.role === "assistant",
+    );
+    const latestAssistant = assistantMsgs.at(-1);
+    liveSession.onAssistantUpdate({
+      runId: latest?.id || null,
+      messageId: latestAssistant?.id || null,
+      text: latestAssistant?.text || "",
+      streaming: !!latestAssistant?.streaming,
+      activeRun: !!run,
+      waiting: run?.status === "waiting",
+    });
+  }
   clearTimeout(timer);
   if (run || (pending && !pending.runId && Date.now() - pending.time < 10000))
     timer = setTimeout(guard(read), run?.status === "running" ? 650 : 1000);
@@ -2603,12 +2619,185 @@ chrome.runtime.onMessage.addListener((msg) => {
     $("stop").click();
 });
 import { mountVoice } from "./voice.js";
+import {
+  DEFAULT_LIVE_SETTINGS,
+  LIVE_STORAGE_KEY,
+  loadLiveSettings,
+  saveLiveSettings,
+  formatLivePrompt,
+  createLiveSpeaker,
+  createLiveSession,
+} from "./voice-live.js";
 const voice = mountVoice({
   account: () => session,
   insert,
   available: () =>
     !!session && !locked && !document.querySelector("main").hidden,
 });
+let liveSettings = { ...DEFAULT_LIVE_SETTINGS };
+let liveSession = null;
+const liveSpeaker = createLiveSpeaker({
+  account: () => session,
+  getReader: () => $("reader")?.value || "",
+  getSpeed: () => Number($("speed")?.value) || 1,
+});
+const LIVE_LABELS = {
+  idle: "Idle",
+  listening: "Listening…",
+  thinking: "Thinking…",
+  speaking: "Speaking…",
+  waiting: "Needs approval",
+  muted: "Muted",
+};
+function syncLiveUi() {
+  const enabled = !!liveSettings.enabled;
+  $("liveEnabled").checked = enabled;
+  $("liveOptions").hidden = !enabled;
+  $("liveBargeIn").checked = !!liveSettings.bargeIn;
+  $("liveConcise").checked = !!liveSettings.concise;
+  $("liveSkipCode").checked = !!liveSettings.skipCodeBlocks;
+  $("liveVad").value = liveSettings.vadSensitivity;
+  $("liveOpen").hidden = !enabled;
+  if (!enabled && liveSession?.isRunning()) {
+    liveSession.stop();
+  }
+  const active = !!liveSession?.isRunning();
+  $("liveOpen").classList.toggle("active", active);
+  $("liveOpen").setAttribute("aria-pressed", String(active));
+  $("liveBar").hidden = !active;
+}
+function updateLiveBar(nextState) {
+  const active = nextState !== "idle";
+  $("liveBar").hidden = !active;
+  $("liveOpen").classList.toggle("active", active);
+  $("liveOpen").setAttribute("aria-pressed", String(active));
+  $("liveDot").dataset.state = nextState;
+  $("liveState").textContent = LIVE_LABELS[nextState] || nextState;
+  $("liveSkip").hidden = nextState !== "speaking";
+  $("liveMute").textContent = nextState === "muted" ? "Unmute" : "Mute";
+}
+async function persistLiveSettings() {
+  liveSettings = await saveLiveSettings({
+    enabled: $("liveEnabled").checked,
+    bargeIn: $("liveBargeIn").checked,
+    concise: $("liveConcise").checked,
+    skipCodeBlocks: $("liveSkipCode").checked,
+    vadSensitivity: $("liveVad").value,
+  });
+  syncLiveUi();
+}
+for (const id of [
+  "liveEnabled",
+  "liveBargeIn",
+  "liveConcise",
+  "liveSkipCode",
+  "liveVad",
+]) {
+  $(id).onchange = () => {
+    void persistLiveSettings();
+  };
+}
+async function interruptActiveRunForLive() {
+  if (!run || !api || interrupting) return;
+  const id = run.id;
+  const threadId = thread?.id;
+  if (!id || !threadId) return;
+  interrupting = id;
+  try {
+    await api.dispatch({
+      type: "thread.turn.interrupt",
+      threadId,
+      runId: id,
+      commandId: uuid(),
+    });
+    await read();
+  } catch {
+    // Best-effort interrupt during barge-in
+  } finally {
+    interrupting = null;
+  }
+}
+$("liveOpen").onclick = guard(async () => {
+  if (!liveSettings.enabled) return;
+  if (liveSession?.isRunning()) {
+    liveSession.stop();
+    updateLiveBar("idle");
+    return;
+  }
+  if (!session || locked || document.querySelector("main").hidden) return;
+  liveSession = createLiveSession({
+    account: () => session,
+    settings: liveSettings,
+    speaker: liveSpeaker,
+    getLanguage: () => $("spokenLanguage")?.value || "auto",
+    getTranslate: () => !!$("translateSpeech")?.checked,
+    onState: (next) => updateLiveBar(next),
+    onLevel: (level) => {
+      $("liveLevel").value = level;
+    },
+    onTranscript: (text) => {
+      $("liveTranscript").textContent = text;
+    },
+    async onUtterance(text) {
+      if (run) await interruptActiveRunForLive();
+      if (run || locked) return false;
+      $("ask").value = formatLivePrompt(text, liveSettings);
+      await send(true);
+      return true;
+    },
+    async onInterrupt() {
+      await interruptActiveRunForLive();
+    },
+    onError(e) {
+      error(e);
+    },
+  });
+  await liveSession.start();
+  updateLiveBar(liveSession.getState() || "listening");
+});
+$("liveSkip").onclick = () => {
+  liveSession?.skipSpeech();
+};
+$("liveMute").onclick = () => {
+  if (!liveSession?.isRunning()) return;
+  liveSession.setMuted(!liveSession.isMuted());
+};
+$("liveEnd").onclick = () => {
+  liveSession?.stop();
+  updateLiveBar("idle");
+};
+window.addEventListener("keydown", (e) => {
+  if (!liveSettings.enabled || !session || document.querySelector("main").hidden)
+    return;
+  if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    if (e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      $("liveOpen").click();
+    }
+  } else if (e.key === "Escape" && liveSession?.isRunning()) {
+    e.preventDefault();
+    if (liveSession.getState() === "speaking") {
+      liveSession.skipSpeech();
+    } else {
+      liveSession.stop();
+      updateLiveBar("idle");
+    }
+  }
+});
+globalThis.addEventListener("pagehide", () => {
+  liveSession?.stop();
+  liveSpeaker.stop();
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes[LIVE_STORAGE_KEY]) {
+    loadLiveSettings().then((next) => {
+      liveSettings = next;
+      syncLiveUi();
+    });
+  }
+});
+liveSettings = await loadLiveSettings();
+syncLiveUi();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (pending) pending.speak = false;

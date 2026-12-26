@@ -164,8 +164,33 @@ try {
   await panel.waitForSelector("#error");
   assert.equal(requests, 1);
   assert.equal(await panel.isVisible("dialog[open]"), false);
+
+  // Live Voice mode: hidden by default, enabled via Voice settings, opens live bar, mutes/ends cleanly
+  assert.equal(await panel.isVisible("#liveOpen"), false);
+  assert.equal(await panel.isVisible("#liveBar"), false);
+  await panel.click("#voiceOpen");
+  await panel.locator("#voiceBox details summary").click();
+  await panel.check("#liveEnabled");
+  assert.equal(await panel.isVisible("#liveOptions"), true);
+  await panel.click("#voiceClose");
+  assert.equal(await panel.isVisible("#liveOpen"), true);
+  await panel.click("#liveOpen");
+  await panel.waitForSelector("#liveBar:not([hidden])");
+  await panel.waitForSelector("#liveState:has-text('Listening')");
+  await panel.click("#liveMute");
+  await panel.waitForSelector("#liveState:has-text('Muted')");
+  assert.equal(await panel.innerText("#liveMute"), "Unmute");
+  await panel.click("#liveMute");
+  await panel.waitForSelector("#liveState:has-text('Listening')");
+  await panel.click("#liveEnd");
+  assert.equal(await panel.isVisible("#liveBar"), false);
+  await panel.click("#voiceOpen");
+  await panel.uncheck("#liveEnabled");
+  await panel.click("#voiceClose");
+  assert.equal(await panel.isVisible("#liveOpen"), false);
+
   console.log(
-    "Pass: simulated microphone, cancel, dictated text editing, audio import, muted playback, direct chat dispatch.",
+    "Pass: simulated microphone, cancel, dictated text editing, audio import, muted playback, direct chat dispatch, and Live Voice mode.",
   );
 } catch (e) {
   console.error(await panel.textContent("#voiceState"));

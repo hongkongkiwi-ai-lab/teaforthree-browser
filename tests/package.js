@@ -28,6 +28,7 @@ execFileSync(
     "selection.js",
     "voice.js",
     "voice-api.js",
+    "voice-live.js",
     "voice-worklet.js",
     "everyday.js",
     "rules.js",

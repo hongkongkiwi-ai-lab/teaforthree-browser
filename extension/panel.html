@@ -139,6 +139,21 @@
       </div>
       <div id="status" role="status"></div>
       <div id="sources"></div>
+      <div id="liveBar" hidden role="region" aria-label="Live voice">
+        <span id="liveDot" class="live-dot" aria-hidden="true"></span
+        ><span id="liveState">Listening…</span
+        ><meter
+          id="liveLevel"
+          aria-label="Live microphone level"
+          min="0"
+          max="1"
+          value="0"
+        ></meter
+        ><small id="liveTranscript"></small
+        ><button id="liveSkip" type="button" hidden>Skip</button
+        ><button id="liveMute" type="button">Mute</button
+        ><button id="liveEnd" type="button">End</button>
+      </div>
       <div id="composer">
         <div
           id="choices"
@@ -161,6 +176,14 @@
             title="Voice input and read aloud (Alt+Shift+V)"
           >
             Voice
+          </button>
+          <button
+            id="liveOpen"
+            type="button"
+            hidden
+            title="Start hands-free Live voice conversation (Alt+Shift+L)"
+          >
+            Live
           </button>
           <label
             >Use
@@ -316,6 +339,33 @@
         >
         <button id="readPage">Read selection or visible page</button>
         <button id="summarizeVoice">Draft summary request</button>
+        <hr />
+        <label
+          ><input id="liveEnabled" type="checkbox" /> Enable Live Voice mode
+          (hands-free conversation)</label
+        >
+        <div id="liveOptions" hidden>
+          <label
+            ><input id="liveBargeIn" type="checkbox" checked /> Interrupt T3
+            when I start speaking (barge-in)</label
+          >
+          <label
+            ><input id="liveConcise" type="checkbox" checked /> Ask T3 for
+            concise spoken replies in Live mode</label
+          >
+          <label
+            ><input id="liveSkipCode" type="checkbox" checked /> Skip fenced
+            code blocks when speaking</label
+          >
+          <label
+            >Voice detection sensitivity
+            <select id="liveVad">
+              <option value="sensitive">Sensitive (quiet room)</option>
+              <option value="balanced" selected>Balanced (default)</option>
+              <option value="strict">Strict (noisy room)</option>
+            </select></label
+          >
+        </div>
       </details>
     </dialog>
     <script type="module" src="panel.js"></script>
