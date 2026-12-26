@@ -147,6 +147,66 @@ export async function studioChecks(panel, page) {
   await click("Insert in draft");
   assert.match(await panel.inputValue("#ask"), /Draft text/);
   await panel.fill("#ask", "");
+  // Use a synthetic history dataset without requesting the real permission.
+  await panel.evaluate(
+    async () => {
+      const descriptor = Object.getOwnPropertyDescriptor(chrome, "history");
+      const { request, contains } = chrome.permissions;
+      const fake = (op) => (options) =>
+        options.permissions?.includes("history")
+          ? Promise.resolve(true)
+          : op.call(chrome.permissions, options);
+      chrome.permissions.request = fake(request);
+      chrome.permissions.contains = fake(contains);
+      Object.defineProperty(chrome, "history", {
+        configurable: true,
+        value: {
+          search: async () => [
+            {
+              title: "Report",
+              url: "https://reports.example/sales?token=private#x",
+              lastVisitTime: Date.now(),
+            },
+            {
+              title: "Duplicate",
+              url: "https://reports.example/sales?copy=1",
+              lastVisitTime: Date.now(),
+            },
+            {
+              title: "Forbidden",
+              url: "https://blocked.example/private",
+              lastVisitTime: Date.now(),
+            },
+          ],
+        },
+      });
+      await chrome.storage.local.set({ "tea-site:blocked.example": "blocked" });
+      window.resetHistory = async () => {
+        await chrome.storage.local.remove("tea-site:blocked.example");
+        if (descriptor) Object.defineProperty(chrome, "history", descriptor);
+        else delete chrome.history;
+        Object.assign(chrome.permissions, { request, contains });
+      };
+    },
+    null,
+    { isolatedContext: false },
+  );
+  await tools("History");
+  await panel.getByPlaceholder("Words in title or URL").fill("report");
+  await click("Search history");
+  await panel.getByLabel("Include https://reports.example/sales").check();
+  assert.doesNotMatch(
+    await panel.innerText("#studio"),
+    /Duplicate|Forbidden|token=private/,
+  );
+  await click("Review selected history");
+  await click("Add history to draft");
+  assert.match(await panel.inputValue("#ask"), /reports.example\/sales/);
+  assert.doesNotMatch(await panel.inputValue("#ask"), /private|token=/);
+  await panel.fill("#ask", "");
+  await panel.evaluate(() => window.resetHistory(), null, {
+    isolatedContext: false,
+  });
   await tools("Diagnostics");
   assert.match(
     await panel.getByPlaceholder("Review diagnostic data").inputValue(),

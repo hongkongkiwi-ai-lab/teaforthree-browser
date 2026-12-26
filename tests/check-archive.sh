@@ -15,6 +15,7 @@ node tests/voice-browser.js
 node tests/regression.js
 node tests/transfers-browser.js
 node tests/agent-browser.js
+node tests/views-browser.js
 case "${1:-full}" in
   full) npm run integration ;;
   ci) echo "Browser checks only. Local T3 integration runs before signing." ;;

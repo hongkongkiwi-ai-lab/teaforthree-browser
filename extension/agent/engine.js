@@ -55,9 +55,9 @@ export async function inject(tab, op, data = {}, doc) {
     throw Error(r?.result?.error || "Page unavailable. Check the tab.");
   return { result: r.result, doc: r.documentId };
 }
-export async function snapshot(tab) {
+export async function snapshot(tab, viewport = false) {
   const key = uuid();
-  const { result, doc } = await inject(tab, "capture", { key });
+  const { result, doc } = await inject(tab, "capture", { key, viewport });
   return {
     ...result,
     id: tab.id,
@@ -90,6 +90,7 @@ export function step(text, pages) {
     !pages[source - 1] ||
     ![
       "read",
+      "scroll",
       "highlight",
       "click",
       "open",
@@ -105,6 +106,11 @@ export function step(text, pages) {
   )
     throw Error("Unknown step. No action taken.");
   if (kind === "read" || kind === "handoff") return { kind, source };
+  if (kind === "scroll") {
+    if (!["up", "down", "top", "bottom"].includes(value))
+      throw Error("Unknown scroll direction.");
+    return { kind, source, value };
+  }
   const item = pages[source - 1].controls.find((x) => x.id === id);
   if (
     !item ||
@@ -115,6 +121,22 @@ export function step(text, pages) {
     throw Error("Control unavailable. Check the proposed step.");
   return { kind, source, id, value };
 }
+export const actionGroups = [
+  ["Inspect and scroll", ["highlight", "scroll", "hover"]],
+  ["Open links", ["open"]],
+  ["Click controls", ["click"]],
+  ["Fill and select", ["fill", "select"]],
+  ["Drag and use keys", ["drag", "key"]],
+];
+export function permitted(job, page, kind) {
+  return !!(
+    job.actions &&
+    job.scope?.kinds.includes(kind) &&
+    job.scope.targets.some(
+      (t) => t.id === page.id && t.origin === new URL(page.location).origin,
+    )
+  );
+}
 export function packet(job, index) {
   const page = job.pages[index];
   const content = {
@@ -123,6 +145,7 @@ export function packet(job, index) {
     title: page.title,
     text: page.text,
     partial: page.partial,
+    viewport: page.viewport,
     controls: job.actions ? page.controls : [],
   };
   if (page.previous) {
@@ -147,10 +170,22 @@ export function packet(job, index) {
         })),
       ),
     "Remaining model turns after this one: " + (job.limit - job.turns - 1),
-    'If more evidence is needed end with one exact line TEA_STEP {"kind":"read","source":2} using an unread source. Otherwise give a final answer with [n] references and exact short quotes. Do not claim unverified changes.',
-    job.actions
-      ? 'For a single user-reviewed action end with TEA_STEP {"kind":"click","source":1,"id":"E1","value":""}. Allowed kinds: highlight, click (buttons), open (links), fill (empty inputs), select (option text), hover, drag (value is destination ID), key (arrows, Home, End or Escape), handoff. Never repeat an uncertain action.'
+    job.limit - job.turns <= 1
+      ? "This is the last turn. Give the final answer with source numbers and uncertainties. Do not propose further steps."
+      : 'If more evidence is needed end with one exact line TEA_STEP {"kind":"read","source":2} using an unread source. Otherwise give a final answer with [n] references and exact short quotes. Do not claim unverified changes.',
+    job.limit - job.turns > 1 &&
+    job.actions &&
+    (job.scope?.targets.some(
+      (t) => t.id === page.id && t.origin === new URL(page.location).origin,
+    ) ??
+      false)
+      ? 'For a single user-reviewed action end with TEA_STEP {"kind":"click","source":1,"id":"E1","value":""}. Allowed kinds on this source: ' +
+        job.scope.kinds.join(", ") +
+        ". For scroll omit id and use up, down, top or bottom. For drag use destination ID as value. For key use arrows, Home, End or Escape. Use handoff if needed. Never repeat an uncertain action."
       : "Read-only. No page actions.",
+    /\b(jobs?|listings?|shortlist|compare|comparison)\b/i.test(job.goal)
+      ? "For a final shortlist of two or more items, include a Markdown table with outer pipes, a dashed separator row, one item per row and up to eight columns. Name the option or role and company first. Include known identifiers, trade-offs, missing facts and [n] sources. Never invent listing details."
+      : "",
     "Last observation: " + (job.observation || "Start"),
     JSON.stringify(content),
   ].join("\n");
@@ -187,6 +222,8 @@ export async function startTask({
   pages,
   limit,
   actions,
+  scope,
+  minutes = 30,
 }) {
   const a = await accountFor(account);
   if (
@@ -201,6 +238,26 @@ export async function startTask({
     limit > 16
   )
     throw Error("Choose a project, model, task and up to eight pages.");
+  if (![5, 10, 15, 30].includes(minutes))
+    throw Error("Choose a supported time limit.");
+  if (actions) {
+    await policyCheck(null, true, "TaskActions");
+    if (
+      !scope?.kinds?.length ||
+      !scope.targets?.length ||
+      scope.kinds.some(
+        (k) => !actionGroups.some(([, kinds]) => kinds.includes(k)),
+      )
+    )
+      throw Error("Choose at least one allowed action and tab.");
+    for (const t of scope.targets) {
+      const target = pages.find(
+        (p) => p.id === t.id && new URL(p.location).origin === t.origin,
+      );
+      if (!target) throw Error("Tab scope changed.");
+      await allow(target.location, true, "TaskActions");
+    }
+  }
   if ((await taskList(account)).length >= 10)
     throw Error("Remove a previous task first.");
   const job = {
@@ -215,10 +272,11 @@ export async function startTask({
     pages,
     limit,
     actions,
+    scope,
     log: [],
     owned: [],
     turns: 0,
-    expires: now() + 1800000,
+    expires: now() + minutes * 60000,
   };
   await save(job, "ready", "Plan approved for " + pages.length + " tabs.");
   await advance(job.id, account, "send");
@@ -250,6 +308,7 @@ async function dispatch(j, index) {
       latest(current)?.userMessageId !== j.messageId)
   )
     throw Error("Another turn intervened. Review T3.");
+  if (now() >= j.expires) throw Error("Task expired before dispatch.");
   const cmd = message(j.thread, packet(j, index));
   j.messageId = cmd.messageId;
   j.index = index;
@@ -291,6 +350,17 @@ async function poll(j) {
   if (!answer?.text) throw Error("No final reply. Check T3.");
   j.answer = answer.text.slice(0, 32000);
   j.notified = false;
+  if (
+    j.turns >= j.limit &&
+    answer.text.trim().split("\n").at(-1).startsWith("TEA_STEP ")
+  ) {
+    await save(
+      j,
+      "done",
+      "Turn limit reached. No further browser action taken.",
+    );
+    return alertUser(j);
+  }
   const a = step(answer.text, j.pages);
   if (!a) {
     await save(j, "done", "T3 returned its answer.");
@@ -307,6 +377,12 @@ async function poll(j) {
       j,
       "handoff",
       "Check the page yourself and review fresh context.",
+    );
+  } else if (!permitted(j, page, a.kind)) {
+    await save(
+      j,
+      "handoff",
+      "Outside this plan’s approved actions or tabs. Take over or start a new plan.",
     );
   } else {
     j.action = a;
@@ -332,8 +408,16 @@ async function apply(j, expected) {
     throw Error(
       "The conversation has changed. Review the latest turn before acting.",
     );
+  if (!permitted(j, page, a.kind) || now() >= j.expires)
+    throw Error("Approval expired or outside this plan.");
+  await allow(page.location, true, "TaskActions");
   const control = page.controls.find((c) => c.id === a.id);
-  await inject(tab, "check", { key: page.key, action: a }, page.doc);
+  const checked = await inject(
+    tab,
+    "check",
+    { key: page.key, action: a },
+    page.doc,
+  );
   delete j.action;
   await save(
     j,
@@ -342,7 +426,12 @@ async function apply(j, expected) {
   );
   if (a.kind === "open") {
     if (j.pages.length >= 8) throw Error("Tab limit reached.");
-    const url = new URL(control.to);
+    const url = new URL(checked.result);
+    if (
+      url.origin + url.pathname !== control.to ||
+      !!control.parameters !== (url.href !== control.to)
+    )
+      throw Error("Link changed.");
     if (!/^https?:$/.test(url.protocol) || url.username || url.password)
       throw Error("Unsupported link.");
     await allow(url.href);
@@ -355,7 +444,7 @@ async function apply(j, expected) {
     j.pages.push({
       id: opened.id,
       title: url.hostname,
-      url: url.href,
+      url: control.to,
       location: url.href,
       text: "",
       controls: [],
@@ -389,6 +478,7 @@ async function apply(j, expected) {
       page.doc,
     );
     j.observation = result;
+    if (a.kind === "scroll") page.viewport = true;
   }
   await save(j, "observe", j.observation);
 }
@@ -432,7 +522,7 @@ export async function advance(id, account, event, payload) {
       );
     }
     if (["done", "stopped", "expired"].includes(j.status)) return;
-    if (now() > j.expires) {
+    if (now() >= j.expires) {
       await chrome.alarms.clear(alarm);
       return save(
         j,

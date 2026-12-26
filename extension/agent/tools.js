@@ -1,4 +1,13 @@
-import { entries, listen, unwatch, later, clearAgent } from "./background.js";
+import { metrics } from "./metrics.js";
+import { sourceTools, tabChooser } from "./sources.js";
+import {
+  entries,
+  listen,
+  unwatch,
+  later,
+  pauseReport,
+  clearAgent,
+} from "./background.js";
 import { snapshot, inject } from "./engine.js";
 import { editSelection } from "./edit.js";
 import { allow } from "../rules.js";
@@ -123,6 +132,7 @@ export function extraTools(ui) {
     (await chrome.storage.local.get(lib()))[lib()] || [];
   const put = (items) => chrome.storage.local.set({ [lib()]: items });
   const work = businessTools(ui);
+  const sources = sourceTools(ui);
   function use(r) {
     const keys = [
       ...new Set([...r.goal.matchAll(/{{([\w -]{1,40})}}/g)].map((m) => m[1])),
@@ -219,6 +229,11 @@ export function extraTools(ui) {
       ...local.map((r, i) =>
         row(
           button(r.title, () => use(r)),
+          button("Schedule", () => {
+            if (/{{.*?}}/.test(r.goal))
+              throw Error("Fill in skill variables in the report goal first.");
+            return schedule(r.goal);
+          }),
           button("Edit", () => edit(r, i)),
           button("Remove", async () => {
             local.splice(i, 1);
@@ -265,6 +280,7 @@ export function extraTools(ui) {
       button("Rewrite selection", rewrite),
       button("Live context", work.live),
       button("Select page elements", work.region),
+      button("Read a PDF", sources.pdf),
       button("Inspect page structure", work.structure),
       button("All skills", skills),
     );
@@ -454,7 +470,9 @@ export function extraTools(ui) {
             ...(x.failed
               ? [
                   hint(
-                    "Check the original tab, login and permissions. No further runs scheduled.",
+                    x.automationFailed
+                      ? "Monitoring stopped. Check the original document, metric and T3 delivery before retrying."
+                      : "Check the original tab, login and permissions. No further runs scheduled.",
                   ),
                 ]
               : [
@@ -473,35 +491,155 @@ export function extraTools(ui) {
       ),
     );
   }
-  async function schedule() {
-    const items = await entries(account(), "later");
-    const goal = field("Report goal", $("ask").value, "area"),
+  async function schedule(initial) {
+    const owner = account(),
+      project = $("project").value;
+    const items = await entries(owner, "later");
+    const goal = field(
+        "Report goal",
+        typeof initial === "string" ? initial : $("ask").value,
+        "area",
+      ),
       mins = field("Minutes from now", "15", "number"),
       repeat = field("Repeat", "", "checkbox");
-    show(
-      "Schedule local report",
-      hint(
-        "Capture the current granted document locally. Review in Tasks before sharing. Repeats for up to 24 hours while Chrome is open. Navigation, missing access or sign-in stops the schedule.",
-      ),
-      goal,
-      mins,
-      label("Repeat at this interval", repeat),
-      button("Schedule this tab", async () => {
-        const t = await active(),
-          page = await snapshot(t);
+    const tabs = (await chrome.tabs.query({ currentWindow: true })).filter(
+      (t) => /^https?:/.test(t.url || ""),
+    );
+    const { options, selected } = await tabChooser(tabs, ui);
+    async function prepare(automatic) {
+      const list = selected();
+      if (!list.length || list.length > 5 || !goal.value.trim())
+        throw Error("Choose 1–5 tabs and enter a goal.");
+      const sources = [],
+        rows = [];
+      for (const t of list) {
+        const page = await snapshot(t);
+        sources.push({
+          id: t.id,
+          url: t.url,
+          doc: page.doc,
+          windowId: t.windowId,
+        });
+        if (automatic) {
+          const lines = metrics(page.text).slice(0, 40);
+          if (!lines.length)
+            throw Error("No unique metrics like Stock: 22 on " + page.title);
+          rows.push(
+            lines.map((m) => ({
+              m,
+              input: field("Track " + m.label, "", "checkbox"),
+            })),
+          );
+        }
+      }
+      const save = async (automation) => {
+        if (owner !== account() || project !== $("project").value)
+          throw Error("Destination changed.");
         await later(
-          account(),
-          [{ id: t.id, url: t.url, doc: page.doc }],
+          owner,
+          sources,
           goal.value,
           Number(mins.value),
           repeat.checked,
-          $("project").value,
+          project,
+          automation,
         );
         await schedule();
-      }),
+      };
+      if (!automatic) return save();
+      const session = bridge.session(),
+        model = {
+          instanceId: $("provider").value.trim(),
+          model: $("slug").value.trim(),
+        };
+      const cap = field(
+        "Maximum T3 turns",
+        repeat.checked ? "3" : "1",
+        "number",
+      );
+      cap.min = 1;
+      cap.max = repeat.checked ? 5 : 1;
+      cap.disabled = !repeat.checked;
+      show(
+        "Approve numeric monitoring",
+        el("strong", goal.value),
+        hint(
+          [
+            session.name || session.label,
+            $("project").selectedOptions[0]?.text,
+            model.instanceId,
+            model.model,
+          ].join(" · "),
+        ),
+        hint(
+          "Check " +
+            (repeat.checked ? "every " : "after ") +
+            mins.value +
+            " minutes. Only changed metrics go to T3. Each update starts a new supervised thread with the goal, first site origin, source numbers, selected labels, units and old and new values. The provider may use tools and charge per turn. Do not choose sensitive data.",
+        ),
+        ...rows.flatMap((items, i) => [
+          el(
+            "strong",
+            i +
+              1 +
+              " · " +
+              list[i].title +
+              " · " +
+              new URL(list[i].url).hostname,
+          ),
+          ...items.map(({ m, input }) =>
+            label(m.label + ": " + m.unit + m.value + m.suffix, input),
+          ),
+        ]),
+        label("Maximum T3 turns", cap),
+        button("Start numeric monitoring", async () => {
+          for (const [i, items] of rows.entries()) {
+            const chosen = items.filter((x) => x.input.checked).map((x) => x.m);
+            if (!chosen.length || chosen.length > 5)
+              throw Error("Choose 1–5 metrics per tab.");
+            sources[i].metrics = chosen;
+          }
+          await save({
+            environment: session.environment,
+            model,
+            remaining: Number(cap.value),
+          });
+        }),
+        button("Back", () => schedule(goal.value)),
+      );
+    }
+    show(
+      "Schedule reports",
+      hint(
+        "Choose up to five granted tabs. Local reports wait in Tasks for review. Numeric monitoring requires a separate approval. Repeats expire in 24 hours or when Chrome ends the session. Navigation, sign-in or lost access stops the schedule.",
+      ),
+      goal,
+      options,
+      mins,
+      label("Repeat at this interval", repeat),
+      button("Schedule local report", () => prepare(false)),
+      button("Review numeric monitoring", () => prepare(true)),
       ...items.map((item) =>
         row(
-          el("span", item.goal + " · " + new Date(item.when).toLocaleString()),
+          el(
+            "span",
+            item.goal +
+              " · " +
+              item.tabs.length +
+              " tabs · " +
+              (item.automation
+                ? item.automation.remaining + " T3 turns left"
+                : "Local") +
+              " · " +
+              (item.paused ? "Paused" : new Date(item.when).toLocaleString()),
+          ),
+          button(
+            item.paused ? "Resume schedule" : "Pause schedule",
+            async () => {
+              await pauseReport(item.key, owner, !item.paused);
+              await schedule();
+            },
+          ),
           button("Cancel", async () => {
             await unwatch(item.key);
             await schedule();

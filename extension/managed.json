@@ -5,6 +5,9 @@
     "ReadOnly": { "type": "boolean" },
     "DisableTransfers": { "type": "boolean" },
     "DisableDiagnostics": { "type": "boolean" },
+    "DisableHistory": { "type": "boolean" },
+    "DisableTaskActions": { "type": "boolean" },
+    "DisableNumericMonitoring": { "type": "boolean" },
     "DisableSchedules": { "type": "boolean" }
   }
 }

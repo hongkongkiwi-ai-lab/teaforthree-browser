@@ -30,6 +30,37 @@ for (const target of process.argv.includes("--include-safari")
     m.permissions = m.permissions.filter((p) => p !== "sidePanel");
     const firefox = target === "firefox";
     if (firefox) {
+      // The Firefox package only needs the bundled worker for text extraction.
+      for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
+        const modulePath = join(folder, "pdf", file);
+        const source = readFileSync(modulePath, "utf8");
+        const worker = file === "pdf.worker.min.mjs";
+        const fallback = worker
+          ? "`${WasmImage.#_}${this._noWasmFilename}`"
+          : "this.workerSrc";
+        const dynamic =
+          "import(\n/*webpackIgnore: true*/\n/*@vite-ignore*/\n" +
+          fallback +
+          ")";
+        assert.ok(
+          source.includes(dynamic) &&
+            source.includes('Function("return this")()'),
+          "Recheck PDF.js fallbacks after upgrading",
+        );
+        const fixed = source
+          .replace('Function("return this")()', "globalThis")
+          .replace(
+            dynamic,
+            worker
+              ? 'Promise.reject(new Error("Optional PDF image decoder unavailable"))'
+              : 'import("./pdf.worker.min.mjs")',
+          );
+        writeFileSync(
+          modulePath,
+          "// Modified for Tea Firefox: use globalThis and the local PDF worker, omit external decoder fallback.\n" +
+            fixed,
+        );
+      }
       m.background = { scripts: ["worker.js"], type: "module" };
       m.sidebar_action = {
         default_panel: "panel.html",

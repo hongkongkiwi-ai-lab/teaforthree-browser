@@ -7,6 +7,7 @@ import { WebSocketServer } from "ws";
 import { once } from "node:events";
 const commands = [],
   errors = [];
+let failHistory = false;
 let stale = false,
   rejectStop = false;
 let thread,
@@ -57,6 +58,12 @@ const server = createServer((req, res) => {
       ],
       threads: thread ? [thread] : [],
     });
+  if (req.url.endsWith("/bounded") && failHistory) {
+    failHistory = false;
+    res.writeHead(503);
+    res.end();
+    return;
+  }
   if (req.url.endsWith("/bounded"))
     return send({ projection: { thread, messages, runs } });
   res.writeHead(404);
@@ -66,6 +73,8 @@ const wss = new WebSocketServer({ server });
 wss.on("connection", (socket) =>
   socket.on("message", (data) => {
     const { payload: c, tag } = JSON.parse(data);
+    // Simulate a host without live delivery. History must still work.
+    if (tag === "orchestration.subscribeThread") return socket.close();
     if (tag === "tools.list" || tag === "mcpGateway.servers") {
       assert.equal(c.projectId, "project");
       const value =
@@ -110,16 +119,35 @@ wss.on("connection", (socket) =>
         { role: "user", id: c.messageId, text: c.text, runId },
         {
           role: "assistant",
-          text: c.text.includes("[Tea for Three widget]")
-            ? `Two options.
+          text: c.text.includes("[Tea view]")
+            ? `## Review
+- [ ] Read listings
+- [x] Choose region
+
+| Question | Answer |
+| --- | --- |
+| Company? | Sample |
+| Role? | Developer |
+
+| Time | Event | Details |
+| --- | --- | --- |
+| Today | Prepare | Review CV |
+| Friday | Call | Check time |
+
+\`\`\`html
+<img src=x onerror=alert(1)>
+\`\`\`
+`
+            : c.text.includes("[Tea for Three widget]")
+              ? `Two options.
 | Stay | Cost | Walk | Source | Follow-up |
 | --- | --- | --- | --- | --- |
 | Inn | $210 | 2 min | https://example.com/inn | Check baggage storage? |
 | House | $180 | 15 min | javascript:alert(1) | Check fees? |
 End of comparison.`
-            : stale
-              ? 'T3_ACTION {"source":1,"kind":"click","id":"E1"}'
-              : 'Ready.\nT3_ACTION {"source":1,"kind":"fill","id":"E2","value":"Sam"}',
+              : stale
+                ? 'T3_ACTION {"source":1,"kind":"click","id":"E1"}'
+                : 'Ready.\nT3_ACTION {"source":1,"kind":"fill","id":"E2","value":"Sam"}',
           runId,
         },
       );
@@ -312,10 +340,17 @@ try {
   await panel.click("#send");
   await panel.click("#ok");
   // The rejected first action is still visible until the next reply arrives.
-  await panel.locator(".user").filter({hasText:"Click save again"}).waitFor();
+  await panel
+    .locator(".user")
+    .filter({ hasText: "Click save again" })
+    .waitFor();
   // Polling can redraw this control between animation frames in a background tab.
   // Exercise keyboard approval here, keeping pointer approval in the first scenario.
-  await panel.locator(".assistant").last().getByRole("button", { name: "Review click", exact: true }).press("Enter");
+  await panel
+    .locator(".assistant")
+    .last()
+    .getByRole("button", { name: "Review click", exact: true })
+    .press("Enter");
   await panel.click("#ok");
   await panel.waitForFunction(() =>
     document.querySelector("#status").textContent.includes("Control changed"),
@@ -323,6 +358,16 @@ try {
   assert.equal(await page.innerText("button"), "Saved");
   assert.equal(await panel.isVisible("#accounts"), false);
   const firstThread = await panel.inputValue("#thread");
+  runs.at(-1).status = "running";
+  await panel.click("#refresh");
+  await panel.waitForSelector("#stop");
+  failHistory = true;
+  await panel.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("Retrying"),
+  );
+  runs.at(-1).status = "completed";
+  await panel.waitForSelector("#send");
+  console.log("Pass: transient history failure recovers the active run.");
   runs.at(-1).status = "running";
   await panel.click("#refresh");
   await panel.waitForSelector("#stop");
@@ -416,7 +461,7 @@ try {
   assert.equal(await panel.innerText(".compare-detail strong"), "House");
   await panel.click(".compare-list button:has-text('Inn')");
   await panel.fill("#ask", "Existing draft");
-  await panel.click(".compare-detail button");
+  await panel.click('.compare-detail button:has-text("Add to draft")');
   assert.equal(
     await panel.inputValue("#ask"),
     "Existing draft\nCheck baggage storage?",
@@ -431,6 +476,156 @@ try {
   console.log(
     "Pass: widget, ranking, source links, follow-up draft and export",
   );
+  await panel.click('.compare-detail button:has-text("Shortlist")');
+  await panel.click('.shortlist button:has-text("Draft shortlist")');
+  assert.match(await panel.inputValue("#ask"), /Stay: Inn/);
+  assert.equal(commands.length, count);
+  await panel.fill("#ask", "");
+  await panel
+    .locator(".assistant:has(.comparison) button:text-is('Edit on board')")
+    .last()
+    .click();
+  await panel.waitForSelector("#workspacePanel .shortlist strong");
+  await panel.getByRole("dialog").getByText("Close", { exact: true }).click();
+  await panel.click("#findChat");
+  await panel.fill("#queryChat", "End of comparison");
+  assert.equal(await panel.innerText("#matchCount"), "1/1");
+  await panel.click("#closeSearch");
+  await panel.selectOption("#route", "plan");
+  await panel.fill("#ask", "Create a plan");
+  await panel.click("#send");
+  await panel.waitForSelector(".tea-card progress");
+  await panel.check(".tea-card input:first-of-type >> nth=0");
+  assert.equal(await panel.innerText(".tea-card strong"), "2 of 2 complete");
+  await panel.click("text=Show answer");
+  assert.equal(await panel.innerText(".tea-card p"), "Sample");
+  await panel.click('.tea-card button:text-is("Next")');
+  assert.equal(await panel.innerText(".tea-card h3"), "Role?");
+  await panel.click(".timeline summary >> nth=0");
+  assert.match(await panel.innerText(".timeline"), /Review CV/);
+  assert.equal(await panel.locator(".rich-reply img").count(), 0);
+  await panel.click("text=Draft progress update");
+  assert.match(await panel.inputValue("#ask"), /\[x\] Read listings/);
+  await panel.fill("#ask", "");
+  console.log("Pass: plan progress, study cards, timeline and inert code");
+  await panel.bringToFront();
+  await panel.fill("#ask", "Keep my question");
+  messages.push({
+    role: "assistant",
+    id: crypto.randomUUID(),
+    text: "Updated in T3\n- [ ] Check salary",
+  });
+  await panel.waitForSelector('.rich-reply:has-text("Updated in T3")', {
+    timeout: 11000,
+  });
+  assert.equal(await panel.inputValue("#ask"), "Keep my question");
+  assert.equal(await panel.innerText(".shortlist strong"), "Shortlist · 1");
+  await panel.fill("#ask", "");
+  console.log(
+    "Pass: remote turn refreshed without disturbing the draft or shortlist.",
+  );
+  await panel
+    .locator(".assistant button:text-is('Save answer')")
+    .last()
+    .click();
+  await panel.click("#library");
+  await panel.getByText("Saved answers", { exact: true }).click();
+  await panel
+    .locator(".tea-results button")
+    .filter({ hasText: "Updated in T3" })
+    .waitFor();
+  await panel.getByLabel("Search this project").fill("Check salary");
+  await panel.getByText("Search messages", { exact: true }).click();
+  await panel
+    .locator(".tea-results button")
+    .filter({ hasText: "Check salary" })
+    .click();
+  await panel.waitForSelector(".message.found");
+  messages.push({
+    role: "assistant",
+    id: crypto.randomUUID(),
+    text: "| Field | Type | Options |\n|---|---|---|\n| Private note | text | |\n| City | text | |",
+  });
+  await panel.click("#refresh");
+  await panel.getByPlaceholder("Private note").fill("session-only");
+  await panel.reload();
+  await panel.getByPlaceholder("Private note").waitFor();
+  assert.equal(
+    await panel.getByPlaceholder("Private note").inputValue(),
+    "session-only",
+  );
+  assert.equal(
+    await ctx
+      .serviceWorkers()[0]
+      .evaluate(async () =>
+        JSON.stringify(await chrome.storage.local.get(null)).includes(
+          "session-only",
+        ),
+      ),
+    false,
+  );
+  await panel.click("#workspace");
+  const desk = panel.locator("#workspacePanel");
+  await desk.getByText("Dock", { exact: true }).click();
+  await panel.waitForSelector("body.workspace-open");
+  await desk.getByText("Expand", { exact: true }).click();
+  await desk.getByPlaceholder("Folder").fill("Research");
+  await desk.getByText("Move", { exact: true }).click();
+  await desk.getByText("Pin", { exact: true }).click();
+  await panel.waitForFunction(() =>
+    document
+      .querySelector("#thread")
+      .selectedOptions[0].text.startsWith("★ Research"),
+  );
+  const board = desk.getByPlaceholder("Board Markdown");
+  const example =
+    "| Field | Type | Options |\n| --- | --- | --- |\n| Region | choice | East,West |\n| Notes | text | |";
+  await board.fill(example);
+  await desk.getByText("Save locally", { exact: true }).click();
+  await desk.getByText("Preview", { exact: true }).click();
+  await desk.getByLabel("Region", { exact: true }).selectOption("West");
+  await desk.getByPlaceholder("Notes", { exact: true }).fill("Remote");
+  await desk.getByText("Review answers", { exact: true }).click();
+  assert.match(await panel.inputValue("#ask"), /Region: West/);
+  await panel.fill("#ask", "");
+  await panel.click("#workspace");
+  assert.equal(await board.inputValue(), example);
+  await board.fill(
+    "| Task | Status | Owner | Due |\n| --- | --- | --- | --- |\n| Test | Open | Me | Today |\n| Review | Done | Me | Today |",
+  );
+  await desk.getByText("Preview", { exact: true }).click();
+  await desk.getByLabel("Status for Test").selectOption("Done");
+  await desk.getByText("2 of 2 done").waitFor();
+  await desk.getByText("Transfer between devices").click();
+  await desk.getByText("Draft checkpoint in conversation").click();
+  const checkpoint = await panel.inputValue("#ask");
+  assert.match(checkpoint, /Tea board checkpoint/);
+  assert.match(checkpoint, /"statuses"/);
+  assert.doesNotMatch(checkpoint, /session-only/);
+  await panel.fill("#ask", "");
+  messages.push({ role: "user", id: crypto.randomUUID(), text: checkpoint });
+  await panel.click("#refresh");
+  await panel.getByText("Resume board", { exact: true }).click();
+  panel.once("dialog", (d) => d.accept());
+  await desk.getByText("Load local copy", { exact: true }).click();
+  await desk.getByText("2 of 2 done").waitFor();
+  await desk.getByText("Close", { exact: true }).click();
+  await panel
+    .locator(".assistant button:text-is('Retry with model')")
+    .first()
+    .click();
+  await panel.waitForSelector('textarea[aria-label="New conversation draft"]');
+  await panel.click("#cancel");
+  console.log(
+    "Pass: workspace, folder, pin, forms, task dashboard and model retry review",
+  );
+  await panel.fill("#ask", "Discard this draft");
+  await panel.click("#settings");
+  await panel.click("text=Add account");
+  await panel.click("#ok");
+  await panel.click("#back");
+  await panel.waitForSelector("#ask");
+  assert.equal(await panel.inputValue("#ask"), "");
   const other = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/.well-known/t3/environment")
@@ -527,6 +722,16 @@ try {
   await panel.click("#settings");
   await panel.click("#ok");
   await panel.waitForSelector("#setup");
+  assert.equal(
+    await ctx
+      .serviceWorkers()[0]
+      .evaluate(async () =>
+        Object.keys(await chrome.storage.session.get(null)).some((key) =>
+          key.startsWith("tea-chat:"),
+        ),
+      ),
+    false,
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Pass: pairing, 2 tabs, private fields, review/cancel, thread reuse, action confirmation, wrong tab, stale target, reconnect and disconnect.",

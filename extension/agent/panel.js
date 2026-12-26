@@ -1,4 +1,12 @@
-import { taskList, snapshot, inject, prefix, delta } from "./engine.js";
+import { includeFrames, tabChooser } from "./sources.js";
+import {
+  actionGroups,
+  taskList,
+  snapshot,
+  inject,
+  prefix,
+  delta,
+} from "./engine.js";
 import { allow } from "../rules.js";
 import { extraTools, recipes, siteRecipe } from "./tools.js";
 export function mountTasks(bridge) {
@@ -209,25 +217,37 @@ export function mountTasks(bridge) {
         initial || preset?.goal || "",
         "area",
       ),
-      options = el("article"),
-      checks = [];
-    for (const t of tabs) {
-      const c = field("Select " + t.title, "", "checkbox");
-      c.checked = bound ? t.id === bound.id : t.active;
-      c.disabled = !!bound && t.id === bound.id;
-      checks.push({ t, c });
-      options.append(
-        label(
-          (t.active ? "Current · " : "") +
-            new URL(t.url).hostname +
-            " · " +
-            (t.title || "Untitled"),
-          c,
-        ),
-      );
-    }
+      {
+        options,
+        checks,
+        selected: chosen,
+      } = await tabChooser(tabs, ui, bound, preset?.ids);
+    const frames = field("Include embedded pages", "", "checkbox");
+    frames.checked = !!preset?.frames;
+    const viewport = field("Current viewport only", "", "checkbox");
+    viewport.checked = !!preset?.viewport;
     const actions = field("Allow reviewed actions", "", "checkbox"),
       limit = field("Turn budget", "6", "number");
+    const minutes = el("select");
+    minutes.setAttribute("aria-label", "Time limit");
+    for (const m of [5, 10, 15, 30]) minutes.add(new Option(m + " minutes", m));
+    minutes.value = String(preset?.minutes || 30);
+    const revise = () =>
+      plan(
+        goal.value,
+        {
+          ...preset,
+          ids: chosen().map((t) => t.id),
+          minutes: +minutes.value,
+          frames: frames.checked,
+          viewport: viewport.checked,
+          actions: actions.checked,
+          limit: limit.value,
+        },
+        sourceThread,
+      );
+    actions.checked = !!preset?.actions;
+    limit.value = preset?.limit || 6;
     limit.min = 1;
     limit.max = 16;
     const owner = account(),
@@ -259,9 +279,10 @@ export function mountTasks(bridge) {
       const pages = [];
       for (const { t } of selected) {
         try {
-          const page = await snapshot(t);
+          const page = await snapshot(t, viewport.checked);
           if (t.id === bound?.id && page.doc !== bound.doc)
             throw Error("The bound document changed. Reconnect the listener.");
+          if (frames.checked) await includeFrames(t, page);
           pages.push(page);
         } catch (e) {
           throw Error(
@@ -272,6 +293,22 @@ export function mountTasks(bridge) {
           );
         }
       }
+      const restrictions = el("details");
+      restrictions.append(el("summary", "Limit actions and tabs"));
+      const groups = actionGroups.map(([name, kinds]) => {
+        const c = field(name, "", "checkbox");
+        c.checked = true;
+        restrictions.append(label(name, c));
+        return { c, kinds };
+      });
+      const targets = pages.map((p, i) => {
+        const name =
+          "Allow actions on [" + (i + 1) + "] " + new URL(p.location).origin;
+        const c = field(name, "", "checkbox");
+        c.checked = true;
+        restrictions.append(label(name, c));
+        return { c, id: p.id, origin: new URL(p.location).origin };
+      });
       const editors = pages.map((p, i) => {
         const text = field("Source " + (i + 1), p.text, "area");
         const card = el("details");
@@ -285,8 +322,7 @@ export function mountTasks(bridge) {
               " characters" +
               (p.partial ? " · limited" : "") +
               " · " +
-              p.frames +
-              " frames omitted",
+              (p.frameSummary || p.frames + " frames omitted"),
           ),
           text,
         );
@@ -307,11 +343,21 @@ export function mountTasks(bridge) {
         hint(
           "Limit · " +
             limit.value +
-            " T3 turns or 30 minutes. Page text, titles, paths and any control labels go to this provider. It can retain data, use independent tools and incur charges. Remove sensitive material first.",
+            " T3 turns or " +
+            minutes.value +
+            " minutes. Page text, titles, paths and any control labels go to this provider. It can retain data, use independent tools and incur charges. Remove sensitive material first.",
         ),
+        ...(actions.checked
+          ? [
+              restrictions,
+              hint(
+                "Only checked actions on the selected tabs and origins can be proposed. New tabs are read-only. Site rules still apply.",
+              ),
+            ]
+          : []),
         ...editors.map((x) => x.card),
         row(
-          button("Edit plan", () => plan(goal.value, preset, sourceThread)),
+          button("Edit plan", revise),
           button(
             "Approve plan",
             async () => {
@@ -319,7 +365,7 @@ export function mountTasks(bridge) {
                 throw Error("Destination changed.");
               for (const [i, p] of pages.entries()) {
                 p.text = editors[i].text.value.slice(0, 30000);
-                if (!actions.checked) p.controls = [];
+                if (!actions.checked || !targets[i].c.checked) p.controls = [];
               }
               const id = await send("start", {
                 plan: {
@@ -331,13 +377,24 @@ export function mountTasks(bridge) {
                   pages,
                   limit: +limit.value,
                   actions: actions.checked,
+                  minutes: +minutes.value,
+                  scope: actions.checked
+                    ? {
+                        kinds: groups
+                          .filter((g) => g.c.checked)
+                          .flatMap((g) => g.kinds),
+                        targets: targets
+                          .filter((t) => t.c.checked)
+                          .map(({ id, origin }) => ({ id, origin })),
+                      }
+                    : null,
                 },
               });
               if (
                 initial &&
                 $("ask")
                   .value.trim()
-                  .replace(/^@browser\s*/i, "") === initial
+                  .replace(/^@(?:browser|chrome)\s*/i, "") === initial
               )
                 $("ask").value = "";
               const fresh = (await list()).find((j) => j.id === id);
@@ -363,15 +420,20 @@ export function mountTasks(bridge) {
       row(
         button("List all titles", async () => {
           if (await chrome.permissions.request({ permissions: ["tabs"] }))
-            await plan(goal.value, preset, sourceThread);
+            await revise();
         }),
         button("Enable groups", async () => {
           if (await chrome.permissions.request({ permissions: ["tabGroups"] }))
             report("New task tabs will be grouped.");
         }),
       ),
+      label("Only capture text elements intersecting the viewport", viewport),
+      label(
+        "Include visible same-origin embedded pages in the initial review",
+        frames,
+      ),
       label("Allow T3 to propose reviewed browser actions", actions),
-      label("Maximum model turns", limit),
+      row(label("Maximum model turns", limit), label("Time limit", minutes)),
       row(button("Back", home), button("Review plan", onPlan, "primary")),
     );
   }
@@ -403,6 +465,9 @@ export function mountTasks(bridge) {
             p.url,
             target?.label,
             target?.to,
+            target?.parameters
+              ? "Additional query or fragment on the original link"
+              : null,
             a.kind === "drag"
               ? p.controls.find((c) => c.id === a.value)?.label
               : a.value,
@@ -411,7 +476,7 @@ export function mountTasks(bridge) {
             .join("\n"),
         ),
         hint(
-          "Check the site, account and surrounding details. Changes may save immediately. Links with queries or fragments require manual navigation.",
+          "Check the site, account and surrounding details. Changes may save immediately. Parameterized links keep their query and fragment in Chrome. Inspect the link on the source page before opening.",
         ),
         row(
           button("Show tab", () => open(p)),
@@ -435,9 +500,17 @@ export function mountTasks(bridge) {
             throw Error(
               "Open the target tab and grant access using the teacup.",
             );
-          const fresh = await snapshot(t);
+          const fresh = await snapshot(t, p.viewport);
           const edit = field("Fresh evidence", fresh.text, "area");
-          if (!j.actions) fresh.controls = [];
+          if (
+            !j.actions ||
+            !j.scope?.targets.some(
+              (x) =>
+                x.id === fresh.id &&
+                x.origin === new URL(fresh.location).origin,
+            )
+          )
+            fresh.controls = [];
           show(
             "Review updated page",
             el("strong", fresh.url),
@@ -469,6 +542,7 @@ export function mountTasks(bridge) {
         }),
       );
     }
+    const terminal = ["done", "stopped", "expired"].includes(j.status);
     const links = j.pages.map((page, i) => {
       const d = el("details");
       d.append(
@@ -481,6 +555,35 @@ export function mountTasks(bridge) {
         el("pre", page.text),
         button("Show original tab", () => open(page)),
       );
+      if (j.owned.includes(page.id) && terminal) {
+        const close = button("Review closing this tab", async () => {
+          const check = async () => {
+            const t = await chrome.tabs.get(page.id);
+            if (
+              t.active ||
+              t.pinned ||
+              t.audible ||
+              t.discarded ||
+              t.pendingUrl ||
+              t.windowId !== j.windowId ||
+              t.url !== page.location ||
+              t.groupId !== (j.group ?? -1)
+            )
+              throw Error(
+                "Tab is active, moved, changed or protected. Check it in Chrome.",
+              );
+            await allow(t.url, true);
+            return t;
+          };
+          const t = await check();
+          if (!confirm("Close " + t.title + "? Unsaved changes may be lost."))
+            return;
+          await check();
+          await chrome.tabs.remove(page.id);
+          close.replaceWith(hint("Closed the task tab."));
+        });
+        d.append(close);
+      }
       const quote = field("Find exact quote");
       d.append(
         quote,
@@ -508,7 +611,7 @@ export function mountTasks(bridge) {
           .join("\n"),
       ),
     );
-    const terminal = ["done", "stopped", "expired"].includes(j.status);
+
     show(
       "Task progress",
       el("strong", j.goal),
@@ -521,6 +624,16 @@ export function mountTasks(bridge) {
           " model turns · " +
           j.model.model,
       ),
+      ...(!terminal
+        ? [
+            hint(
+              "Expires " +
+                new Date(j.expires).toLocaleTimeString() +
+                " · " +
+                (j.scope?.kinds.join(", ") || "Read only"),
+            ),
+          ]
+        : []),
       el("div", j.log.at(-1)?.note, "task-note"),
       ...nodes,
       ...(j.answer
@@ -539,9 +652,28 @@ export function mountTasks(bridge) {
               }),
               button("Stop task", () => control("stop")),
             ]
-          : [button("Remove record", () => control("remove"))]),
+          : [
+              button("Run again", () =>
+                plan(j.goal, {
+                  ids: j.pages
+                    .filter((x) => !j.owned.includes(x.id))
+                    .map((x) => x.id),
+                  limit: j.limit,
+                }),
+              ),
+              button("Remove record", () => control("remove")),
+            ]),
         ...(j.thread
           ? [
+              Object.assign(el("a", "Open in T3 ↗"), {
+                href:
+                  "https://app.t3.codes/threads/" +
+                  encodeURIComponent(bridge.session().environment) +
+                  "/" +
+                  encodeURIComponent(j.thread),
+                target: "_blank",
+                rel: "noopener noreferrer",
+              }),
               button("Open conversation", async () => {
                 dialog.close();
                 await bridge.open(j.project, j.thread);
@@ -564,6 +696,8 @@ export function mountTasks(bridge) {
                   status: j.status,
                   turns: j.turns,
                   events: j.log,
+                  expires: j.expires,
+                  scope: j.scope,
                   sources: j.pages.map((p) => p.url),
                 },
                 null,

@@ -87,10 +87,18 @@
       <select id="accounts" aria-label="T3 account" hidden></select>
       <div class="toolbar">
         <select aria-label="Project" id="project"></select
+        ><button
+          id="library"
+          title="Search and commands (⌘/Ctrl K)"
+          aria-label="Search and commands"
+        >
+          ⌕</button
+        ><button id="workspace">Workspace</button
         ><button id="refresh" title="Refresh projects and threads">↻</button>
       </div>
       <div class="toolbar">
         <select aria-label="Conversation" id="thread"></select
+        ><button id="findChat" title="Find in conversation" hidden>Find</button
         ><a id="open" target="_blank" rel="noreferrer" hidden>Open in T3 ↗</a>
       </div>
       <div id="model" class="toolbar">
@@ -106,6 +114,17 @@
           list="models"
           placeholder="Model ID"
         /><datalist id="models"></datalist>
+      </div>
+      <div id="chatSearch" class="toolbar" hidden>
+        <input
+          type="search"
+          id="queryChat"
+          aria-label="Find in conversation"
+          placeholder="Find in chat"
+        /><small role="status" id="matchCount"></small
+        ><button id="prevChat" aria-label="Previous match">↑</button
+        ><button id="nextChat" aria-label="Next match">↓</button
+        ><button id="closeSearch" aria-label="Close search">×</button>
       </div>
       <div id="mode"></div>
       <div id="scroll">
@@ -149,6 +168,10 @@
               <option value="auto">Quick tasks or T3</option>
               <option value="tabs">Choose tabs</option>
               <option value="widget">Compare widget</option>
+              <option value="jobs">Job shortlist</option>
+              <option value="plan">Interactive plan</option>
+              <option value="cards">Flashcards</option>
+              <option value="timeline">Timeline</option>
               <option value="chat">T3 chat &amp; tools</option>
             </select></label
           >

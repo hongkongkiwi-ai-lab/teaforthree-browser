@@ -111,14 +111,47 @@ require("readline")
       const item = {
         type: "agentMessage",
         id: crypto.randomUUID(),
-        text: JSON.stringify(params.input ?? []).includes("[Tea for Three widget]")
-          ? "| Plan | Cost |\n| --- | --- |\n| Basic | 10 |\n| Plus | 20 |"
-          : "Synthetic answer",
+        text: JSON.stringify(params.input ?? []).includes(
+          "My shortlist from this conversation",
+        )
+          ? "Received shortlist in T3."
+          : JSON.stringify(params.input ?? []).includes(
+                "[Tea for Three widget]",
+              )
+            ? "| Plan | Cost |\n| --- | --- |\n| Basic | 10 |\n| Plus | 20 |"
+            : "Synthetic answer",
         phase: "final_answer",
       };
       setTimeout(() => {
         notify("turn/started", { turn });
         notify("item/started", { item: { ...item, text: "" } });
+        if (
+          JSON.stringify(params.input ?? []).includes("Synthetic follow-up")
+        ) {
+          notify("item/agentMessage/delta", {
+            itemId: item.id,
+            delta: "Synthetic",
+          });
+          setTimeout(
+            () =>
+              notify("item/agentMessage/delta", {
+                itemId: item.id,
+                delta: " ans",
+              }),
+            1800,
+          );
+          setTimeout(() => {
+            notify("item/agentMessage/delta", {
+              itemId: item.id,
+              delta: "wer",
+            });
+            notify("item/completed", { item });
+            notify("turn/completed", {
+              turn: { ...turn, items: [item], status: "completed" },
+            });
+          }, 5700);
+          return;
+        }
         notify("item/agentMessage/delta", {
           itemId: item.id,
           delta: item.text,

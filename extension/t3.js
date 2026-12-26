@@ -121,12 +121,60 @@ export function message(threadId, text, attachments = []) {
 export function client(session) {
   const { origin, access } = session;
   const get = (path, body) => request(origin, path, access, body);
-  async function rpc(tag, command) {
+  async function socketUrl() {
     const { ticket } = await get("/api/auth/websocket-ticket", null);
     const url = new URL("/ws", origin);
     url.protocol = "ws:";
     url.searchParams.set("orchestrationProtocol", "2");
     url.searchParams.set("wsTicket", ticket);
+    return url;
+  }
+  function subscribe(threadId, receive) {
+    let stopped = false,
+      ws;
+    const stop = () => {
+      stopped = true;
+      ws?.close();
+    };
+    socketUrl()
+      .then((url) => {
+        if (stopped) return;
+        ws = new WebSocket(url);
+        ws.onopen = () =>
+          ws.send(
+            JSON.stringify({
+              _tag: "Request",
+              id: "1",
+              tag: "orchestration.subscribeThread",
+              payload: {
+                threadId,
+                acceptBoundedSnapshot: true,
+                acceptTextDeltas: true,
+              },
+              headers: [],
+            }),
+          );
+        ws.onmessage = ({ data }) => {
+          try {
+            const f = JSON.parse(data);
+            if (f._tag === "Ping") {
+              ws.send(JSON.stringify({ _tag: "Pong" }));
+              return;
+            }
+            if (f._tag === "Chunk" && f.requestId === "1") {
+              for (const value of f.values) if (!stopped) receive(value);
+              ws.send(JSON.stringify({ _tag: "Ack", requestId: "1" }));
+            } else if (f._tag === "Exit") stop();
+          } catch {
+            stop();
+          }
+        };
+      })
+      .catch(stop);
+    return stop;
+  }
+  async function rpc(tag, command) {
+    const url = await socketUrl();
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(url);
       let sent = false,
@@ -204,6 +252,7 @@ export function client(session) {
     return { ...info, id: attachmentId };
   }
   return {
+    subscribe,
     tools: (projectId, threadId) =>
       rpc("tools.list", threadId ? { threadId } : { projectId }),
     gateways: (projectId) => rpc("mcpGateway.servers", { projectId }),

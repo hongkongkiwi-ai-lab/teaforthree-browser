@@ -6,7 +6,15 @@
 
 <img src="docs/sidebar.png" width="300" alt="Tea for Three open in the test project, showing page and comparison prompts" align="right">
 
-A standalone Chrome side panel for the T3 Code server running on this computer. Version 1.0.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+A standalone Chrome side panel for the T3 Code server running on this computer. Version 1.2.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+
+## New in 1.2
+
+Search across conversations, save answers and start a supervised branch with selected evidence. Interactive boards keep shortlist progress across edits. Send a reviewed checkpoint to resume in another paired profile, or enable the optional local bridge for shared widget updates. See [chat](docs/chat.md) and [Workspace](docs/workspace.md) for setup and privacy controls.
+
+## Browser workflows
+
+Start with `@Chrome` or `@browser`. Filter tabs, choose a group, include same-origin frame text and limit the task by time, action type and site. Read a local PDF under **Tasks → Page ideas**. **Tasks → Schedules** can collect several local reports or send changes in selected numeric values to T3 after separate approval. See [tested workflows and limits](docs/browser-parity-1.1.md).
 
 ## Supervised browser tasks
 
@@ -14,13 +22,17 @@ Type **@browser Compare these open reports** or open **Tasks → New task**. Cho
 
 See the [task guide](docs/tasks.md) for the T3 bridge, skills, live context, schedules, business tools, privacy and compatibility limits. See [what was tested](docs/verification-1.0.md) for details.
 
-## Compare options in chat
+## Chat and widgets
+
+Use **Job shortlist**, **Compare widget**, **Interactive plan**, **Timeline** or **Flashcards** in the composer. See [chat and widgets](docs/chat.md) for the LinkedIn workflow, returning to the original T3 conversation, local draft recovery and the shared HTML renderer.
+
+### Compare options in chat
 
 Choose **Use → Compare widget**, then ask a question such as “Compare these plans by monthly cost and storage.” Select a metric, change the sort order or select an option to see its trade-offs and source. **View table** shows all rows. **Add to draft** appends the suggested question and switches to T3 chat for review. Nothing sends until you send it.
 
-Tea recognizes the first compatible Markdown table in a completed reply, including past replies. Use outer pipes, a header, a dashed separator, 2–20 rows and 2–8 columns. The first column names the options. Consistent nonnegative numeric columns become bar charts. Unknown or mixed units stay as text. HTTPS links are model-provided and may be inaccurate. Copy, read aloud and exports retain the original answer.
+Tea recognizes up to eight compatible Markdown tables in a completed reply, including past replies. Use outer pipes, a header, a dashed separator, 2–20 rows and 2–8 columns. The first column names the options. Consistent nonnegative numeric columns become bar charts. Unknown or mixed units stay as text. HTTPS links are model-provided and may be inaccurate. Copy, read aloud and exports retain the original answer.
 
-Without attachments, Compare widget also asks the T3 agent to create an interactive HTML view if its rendering tools are available. The two views share the reply data, not selections. Page extracts and images request a table only. Tea never runs agent-generated HTML. A reply without a compatible table stays as regular text.
+Without attachments, Compare widget also asks the T3 agent to create an interactive HTML view if its rendering tools are available. For shared choices and cross-device snapshots see [Workspace](docs/workspace.md). Page extracts and images request a table only. Tea never runs agent-generated HTML. A reply without a compatible table stays as regular text.
 
 ## Start with an everyday task
 
@@ -58,7 +70,7 @@ On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-
 
 ## Install unpacked and pair on macOS
 
-1. Unzip the local `teaforthree-1.0.0.zip` into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
+1. Unzip the local `teaforthree-1.2.0.zip` into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Pin **Tea for Three** in the Extensions menu. Open an ordinary web page and click the green teacup icon.
 4. With T3 Code running, run this command in Terminal.

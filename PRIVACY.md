@@ -1,6 +1,6 @@
 # Tea for Three privacy notice
 
-Effective 26 December 2026. Tea for Three is an independent extension maintained by hongkongkiwi-ai-lab. This notice covers the 1.0 desktop extension.
+Effective 26 December 2026. Tea for Three is an independent extension maintained by hongkongkiwi-ai-lab. This notice covers the desktop extension and the optional local Tea bridge.
 
 ## What leaves your browser
 
@@ -18,4 +18,18 @@ Session connections use browser session storage. Remembered credentials, some pr
 
 Disconnecting does not undo website actions or erase copies held by T3, providers, connected apps or websites. Review their settings and retention policies. Remove conversations and revoke credentials at the relevant service. Avoid sending passwords, payment information or content you lack permission to share.
 
+## Chat, widgets and shared boards
+
+Text drafts and editable chat fields use Chrome session storage. Do not enter passwords or other secrets. Saved answers include a short excerpt. Answer bookmarks, branch links, reading settings, widget progress, recorded prices, board versions and project notes follow the connection’s storage setting. Switching that setting moves the account’s boards, project notes and widget records. Other browser features may store preferences separately. Use Workspace to clear local data. Search reads available thread history from the selected T3 project without sending a prompt. A branch can include prior conversation text for review. Always review the destination and text before sending.
+
+Choosing Share this board copies the conversation title and Markdown to the Mac’s local Tea database. Any agent connected to this user's Tea MCP server can read and update shared boards and request a reviewed browser task. Other browser profiles using the registered host can list or revoke boards. Live sync additionally shares choices and progress from the board preview. Form entries, editable documents, spreadsheet edits, price history and draft email text are excluded from automatic sync. Anything you explicitly include in shared Markdown or a message becomes part of that content.
+
+The local SQLite database is outside Chrome. Tea does not encrypt it. Disconnecting, expiring a session and uninstalling the extension leave shared copies intact. Revoke them in Workspace under Storage and shared boards or use the local administration tool described in [Workspace](docs/workspace.md). Deletion cannot withdraw data already copied to files, conversations, agents or providers.
+
+Loading media or opening a link contacts its destination. Portable boards and choice exports contain readable data. Keep them private and delete downloaded copies separately.
+
 For privacy questions, [contact the maintainers](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/issues/new). Issues are public. Never post personal data, tokens, transcripts or private screenshots.
+
+## Conversation handoffs
+
+Sending a checkpoint shares board text and selections with the T3 conversation, its participants and configured model. Revoking a local board does not delete messages. A branch can include archived page text and T3 image references you explicitly select. Browser controls and authorization are excluded. Check the receiving model and conversation before sending.

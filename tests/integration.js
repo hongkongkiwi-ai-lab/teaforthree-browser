@@ -88,20 +88,23 @@ try {
     });
   execute("project", "add", project);
   const pair = join(root, "pair.txt");
-  writeFileSync(
-    pair,
-    execute(
-      "pair",
-      "--scope",
-      "orchestration:read",
-      "--scope",
-      "orchestration:operate",
-    ),
-    { mode: 0o600 },
-  );
+  const mint = () =>
+    writeFileSync(
+      pair,
+      execute(
+        "pair",
+        "--scope",
+        "orchestration:read",
+        "--scope",
+        "orchestration:operate",
+      ),
+      { mode: 0o600 },
+    );
+  mint();
   process.env.SIDECAR_MOCK_ORIGIN = state.origin;
   process.env.SIDECAR_MOCK_PAIR = pair;
-  await import("./roundtrip.js");
+  const { roundtrip } = await import("./roundtrip.js");
+  await roundtrip(mint);
   assert.match(readFileSync(join(root, "calls"), "utf8"), /turn\/start/);
 } finally {
   if (server?.pid && server.exitCode === null) {

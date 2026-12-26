@@ -96,3 +96,393 @@
 .comparison [hidden] {
   display: none;
 }
+.rich-reply,
+.shortlist {
+  white-space: normal;
+  line-height: 1.55;
+}
+.rich-reply a,
+#tasks a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rich-reply h3 {
+  font-size: 15px;
+  margin: 12px 0 5px;
+}
+.rich-reply blockquote {
+  border-left: 3px solid var(--line);
+  padding-left: 10px;
+  margin: 6px 0;
+  color: var(--muted);
+}
+.rich-reply button,
+.assistant > button {
+  margin: 4px 4px 4px 0;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.rich-reply .inline-cite {
+  border: 0;
+  background: var(--soft);
+  color: var(--brand);
+  padding: 1px 4px;
+}
+.tea-card,
+.shortlist:not(:empty) {
+  display: block;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 12px;
+}
+.shortlist:not(:empty) {
+  background: var(--soft);
+}
+.shortlist strong {
+  display: block;
+}
+.tea-card label {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.tea-card input:checked + span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.tea-card progress {
+  width: 100%;
+  height: 7px;
+  display: block;
+  margin: 8px 0;
+  accent-color: var(--brand);
+}
+.tea-card input {
+  accent-color: var(--brand);
+}
+.timeline {
+  list-style: none;
+}
+.timeline li {
+  padding: 0 0 12px 12px;
+  border-left: 2px solid var(--brand);
+}
+.timeline summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.timeline button {
+  display: block;
+}
+.message.found {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+#queryChat {
+  flex: 1;
+  min-width: 0;
+}
+#chatSearch button {
+  padding: 4px 7px;
+}
+#chatSearch[hidden],
+#findChat[hidden] {
+  display: none;
+}
+.rich-reply pre {
+  white-space: pre;
+  overflow: auto;
+  max-height: 360px;
+}
+.rich-reply :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+#workspacePanel section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#workspacePanel .work-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+#workspacePanel h2 {
+  margin-right: auto;
+}
+#workspacePanel textarea,
+#workspacePanel input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+#workspacePanel input {
+  flex: 1;
+}
+#workspacePanel textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 100px;
+}
+#workspacePanel [role="status"] {
+  color: var(--brand);
+  margin-bottom: 10px;
+}
+#workspacePanel pre {
+  white-space: pre-wrap;
+}
+#workspacePanel button,
+#workspace {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+#workspacePanel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#workspacePanel details {
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+#workspacePanel [hidden] {
+  display: none;
+}
+.assistant > .answer.streaming:after {
+  content: "";
+  display: inline-block;
+  background: var(--brand);
+  height: 0.8em;
+  width: 3px;
+  margin-left: 3px;
+}
+.assistant > button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 4px 6px;
+}
+.assistant > button:hover {
+  background: var(--soft);
+  color: var(--brand);
+}
+.data-view article {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.data-view > strong,
+.data-view > small {
+  display: block;
+  margin-bottom: 8px;
+}
+.data-view :is(input, textarea, select, img, video, audio) {
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.data-view textarea {
+  min-height: 120px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+}
+.data-view :is(img, video) {
+  max-height: 300px;
+  object-fit: contain;
+}
+.data-view button {
+  white-space: normal;
+  text-align: left;
+}
+#workspacePanel {
+  width: min(94vw, 640px);
+  padding: 16px;
+}
+#workspacePanel h2 {
+  margin-bottom: 0;
+}
+#workspacePanel .work-row {
+  margin-bottom: 8px;
+}
+#workspacePanel :is(textarea, input, select, button):focus-visible,
+.toolbar :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+#workspacePanel section {
+  overflow-wrap: anywhere;
+}
+#workspacePanel select,
+.comparison input {
+  max-width: 100%;
+}
+#workspacePanel .data-view :is(input, textarea) {
+  width: 100%;
+}
+#workspacePanel .data-view textarea {
+  max-height: 240px;
+}
+#workspacePanel .comparison {
+  margin: 0;
+}
+#workspacePanel .rich-reply a,
+.rich-reply a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#findChat {
+  font-size: 12px;
+}
+#workspacePanel .rich-reply div {
+  min-width: 0;
+}
+#messages .assistant {
+  margin: 20px 5px;
+  line-height: 1.6;
+}
+#messages .assistant > b {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+#messages .assistant > button:focus-visible {
+  outline: 2px solid var(--brand);
+}
+#messages .assistant > button {
+  min-height: 28px;
+  font-size: 12px;
+}
+#messages .user {
+  padding: 10px 14px;
+  border-radius: 16px 16px 4px 16px;
+}
+#messages .assistant pre {
+  max-height: 340px;
+}
+#workspacePanel > .work-row:first-child {
+  position: sticky;
+  top: -16px;
+  background: var(--card);
+  padding-block: 8px;
+  z-index: 2;
+}
+@media (max-width: 360px) {
+  main {
+    padding-inline: 9px;
+  }
+  .toolbar {
+    gap: 4px;
+  }
+  .tools {
+    flex-wrap: wrap;
+  }
+  #workspacePanel {
+    padding: 12px;
+  }
+  .assistant > .comparison {
+    padding: 8px;
+  }
+}
+.tea-lanes,
+.tea-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+}
+.tea-lanes section {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 9px;
+  min-width: 0;
+}
+.tea-lanes article,
+.tea-gallery article {
+  display: grid;
+  gap: 6px;
+  background: var(--card);
+}
+.tea-gallery > strong {
+  grid-column: 1/-1;
+}
+.tea-sheet {
+  max-width: 100%;
+  overflow: auto;
+}
+.tea-sheet table {
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.tea-sheet :is(td, th) {
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tea-sheet input {
+  min-width: 78px;
+  width: 100%;
+}
+.data-view :is(output, del, ins, progress) {
+  display: block;
+  margin-block: 6px;
+}
+.data-view progress {
+  width: 100%;
+  accent-color: var(--brand);
+}
+.data-view del {
+  opacity: 0.72;
+}
+.data-view ins {
+  color: var(--brand);
+}
+.tea-expanded {
+  color: inherit;
+  background: var(--card, Canvas);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  width: 94%;
+  max-width: 1100px;
+  max-height: 94%;
+  overflow: auto;
+}
+.tea-expanded::backdrop {
+  background: #1118;
+}
+.tea-flow > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: 8px;
+}
+.tea-flow b {
+  background: var(--soft);
+  padding: 8px 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.rich-reply > math {
+  display: block;
+  font-size: 1.3em;
+  padding: 12px;
+  max-width: 100%;
+  overflow: auto;
+}

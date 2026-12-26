@@ -101,3 +101,12 @@
     min-width: 72px;
   }
 }
+#tasks label[hidden] {
+  display: none;
+}
+#tasks input:not([type="checkbox"]),
+#tasks textarea {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}

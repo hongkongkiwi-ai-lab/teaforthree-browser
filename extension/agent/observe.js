@@ -80,7 +80,13 @@ export async function observePage(request) {
         !/^https?:$/.test(link.protocol) ||
         link.password ||
         link.username ||
-        link.href !== link.origin + link.pathname
+        e.hasAttribute("download") ||
+        [...link.searchParams.keys()].some((k) =>
+          /token|password|code|auth|key|session|secret|signature|redirect|returnurl/i.test(
+            k,
+          ),
+        ) ||
+        (link.hash && !/^#[a-zA-Z0-9_-]{1,64}$/.test(link.hash))
       )
         return;
       to = link.origin + link.pathname;
@@ -99,6 +105,7 @@ export async function observePage(request) {
       role,
       label: label(e),
       to,
+      parameters: to && to !== e.href ? true : undefined,
       expanded: e.getAttribute("aria-expanded") ?? undefined,
       checked: e.matches("input[type=checkbox],input[type=radio]")
         ? e.checked
@@ -118,6 +125,16 @@ export async function observePage(request) {
     let visited = 0,
       total = 0,
       partial = false;
+    const inView = (e) => {
+      if (!request.viewport) return true;
+      const b = e.getBoundingClientRect();
+      return (
+        b.bottom > 0 &&
+        b.right > 0 &&
+        b.top < innerHeight &&
+        b.left < innerWidth
+      );
+    };
     const walk = (root) => {
       const tree = document.createTreeWalker(
         root,
@@ -136,7 +153,8 @@ export async function observePage(request) {
             n.matches(
               "button,a[href],input,textarea,select,[role=button],[role=tab],[role=option],[role=menuitem],[draggable=true]",
             ) &&
-            eligible(n)
+            eligible(n) &&
+            inView(n)
           ) {
             const info = actionInfo(n);
             if (info?.label) {
@@ -153,8 +171,28 @@ export async function observePage(request) {
           continue;
         }
         const p = n.parentElement;
-        if (!p || p.closest(editor) || !clean(n.data) || !visible(p)) continue;
+        if (
+          !p ||
+          p.closest(editor) ||
+          !clean(n.data) ||
+          !visible(p) ||
+          !inView(p)
+        )
+          continue;
+        if (request.viewport) {
+          const range = new Range();
+          range.selectNodeContents(n);
+          const b = range.getBoundingClientRect();
+          if (
+            b.bottom <= 0 ||
+            b.top >= innerHeight ||
+            b.right <= 0 ||
+            b.left >= innerWidth
+          )
+            continue;
+        }
         const value = clean(n.data).slice(0, 30000 - total);
+        if (value.length < clean(n.data).length) partial = true;
         chunks.push(value);
         total += value.length + 1;
       }
@@ -168,7 +206,8 @@ export async function observePage(request) {
       url: location.origin + location.pathname,
       text: chunks.join("\n"),
       controls,
-      partial,
+      partial: partial || !!request.viewport,
+      viewport: !!request.viewport,
       frames: document.querySelectorAll("iframe").length,
     };
   }
@@ -206,9 +245,31 @@ export async function observePage(request) {
       return;
     return e;
   };
-  const a = request.action,
-    e = get(a.id);
+  const a = request.action;
+  if (
+    a.kind === "scroll" &&
+    ["up", "down", "top", "bottom"].includes(a.value)
+  ) {
+    if (op === "check") return true;
+    if (op !== "apply") return fail("Invalid scroll.");
+    cache.delete(key);
+    const y = scrollY;
+    const top = {
+      up: y - innerHeight * 0.85,
+      down: y + innerHeight * 0.85,
+      top: 0,
+      bottom: document.documentElement.scrollHeight,
+    }[a.value];
+    window.scrollTo({ top, behavior: "instant" });
+    await new Promise((r) => setTimeout(r, 350));
+    return scrollY === y
+      ? "Scroll position unchanged."
+      : "Scrolled " + a.value + ". Review the visible section.";
+  }
+  const e = get(a.id);
   if (!e) return fail("Target changed. Capture again.");
+  if (op === "check" && a.kind === "open")
+    return e.href || fail("Missing destination.");
   if (op === "check") return true;
   if (op !== "apply") return fail("Unknown operation.");
   cache.delete(key);

@@ -1,4 +1,5 @@
-import {clearAgent} from "./agent/background.js";
+import { chatPrefix, migrateWork } from "./chat-session.js";
+import { clearAgent } from "./agent/background.js";
 import { watches, removeWatch } from "./watches.js";
 import { jobs, removeJob } from "./schedules.js";
 // Only extension pages may read persisted tokens. No Chrome sync storage.
@@ -7,7 +8,8 @@ const local = chrome.storage.local,
 const prefix = "connection:";
 export async function connections() {
   const persistent = typeof local.setAccessLevel === "function";
-  if (persistent) await local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+  if (persistent)
+    await local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
   const state = await memory.get(null);
   if (state.session) {
     const old = { ...state.session, id: "original", remember: false };
@@ -41,16 +43,23 @@ export async function storeAccount(account) {
     );
   const key = prefix + account.id;
   const [dest, other] = account.remember ? [local, memory] : [memory, local];
+  if (previous && previous.remember !== account.remember)
+    return navigator.locks.request("tea-retention:" + account.id, () =>
+      migrateWork(account, dest, other),
+    );
   await dest.set({ [key]: account });
   await other.remove(key);
 }
 export async function forget(account) {
-  await clearAgent(account.id,true);
+  await clearAgent(account.id, true);
   for (const w of await watches(account.id)) await removeWatch(w.id);
   for (const j of await jobs(account)) await removeJob(account, j.id);
   for (const db of [memory, local]) {
-    const keys = Object.keys(await db.get(null)).filter((k) =>
-      k.startsWith("studio:" + account.id + ":"),
+    const keys = Object.keys(await db.get(null)).filter(
+      (k) =>
+        k.startsWith("studio:" + account.id + ":") ||
+        k.startsWith(chatPrefix(account.id)) ||
+        k.startsWith("tea-work:" + account.id + ":"),
     );
     await db.remove(keys);
   }

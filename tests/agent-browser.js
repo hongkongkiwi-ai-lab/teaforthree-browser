@@ -17,7 +17,7 @@ const server = createServer((req, res) => {
     return res.end(
       "<!doctype html><title>First report</title><main><p>Stock: 22</p><button onclick=\"this.textContent='Saved';document.body.dataset.saves=Number(document.body.dataset.saves||0)+1\">Save</button><div contenteditable>Old text</div><div hidden>PRIVATE</div></main>",
     );
-  if (req.url === "/other")
+  if (req.url.startsWith("/other"))
     return res.end(
       "<!doctype html><title>Other report</title><p>Price: 36</p>",
     );
@@ -71,13 +71,21 @@ ws.on("connection", (s) =>
         ordinal: runs.length + 1,
         status: "completed",
       });
-      const answer = c.text.includes("Goal: Compare")
-        ? runs.length === 1
-          ? 'TEA_STEP {"kind":"read","source":2}'
-          : "The price is 36 [2]."
-        : runs.length === 1
-          ? 'TEA_STEP {"kind":"click","source":1,"id":"E1"}'
-          : "I can see Saved [1].";
+      const answer = c.text.includes("Goal: Analyze stock")
+        ? "Stock changed."
+        : c.text.includes("Goal: Explore")
+          ? [
+              'TEA_STEP {"kind":"scroll","source":1,"value":"bottom"}',
+              'TEA_STEP {"kind":"open","source":1,"id":"E1"}',
+              "Finished research.",
+            ][runs.length - 1]
+          : c.text.includes("Goal: Compare")
+            ? runs.length === 1
+              ? 'TEA_STEP {"kind":"read","source":2}'
+              : "The price is 36 [2]."
+            : runs.length === 1
+              ? 'TEA_STEP {"kind":"click","source":1,"id":"E1"}'
+              : "I can see Saved [1].";
       messages.push(
         { id: c.messageId, role: "user", text: c.text, runId: id },
         { role: "assistant", runId: id, text: answer },
@@ -112,9 +120,35 @@ try {
     panel.getByRole("button", { name, exact: true }).click();
   const close = () =>
     panel.locator("#tasks").getByRole("button", { name: "Close" }).click();
-  await panel.fill("#ask", "@browser Compare reports");
+  await first.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.src = "/other";
+    document.body.append(frame);
+  });
+  await first.frameLocator("iframe").locator("p").waitFor();
+  await ctx.serviceWorkers()[0].evaluate(async () => {
+    const tabIds = (await chrome.tabs.query({}))
+      .filter((t) => t.url?.startsWith("http://127.0.0.1:"))
+      .map((t) => t.id);
+    await chrome.tabs.group({ tabIds });
+  });
+  await panel.fill("#ask", "@Chrome Compare reports");
   await panel.click("#send");
-  await panel.getByLabel("Select Other report").check();
+  await panel.getByPlaceholder("Filter tabs by title or site").fill("Other");
+  assert.equal(
+    await panel.getByLabel("Select First report").isVisible(),
+    false,
+  );
+  await click("Select group 1 (2)");
+  assert.equal(await panel.getByLabel("Select Other report").isChecked(), true);
+  await panel.getByLabel("Include embedded pages").check();
+  await click("Review plan");
+  assert.match(
+    await panel.getByLabel("Source 1", { exact: true }).inputValue(),
+    /Embedded source.*Other report/,
+  );
+  await click("Edit plan");
+  await panel.getByLabel("Include embedded pages").uncheck();
   await click("Review plan");
   assert.equal(commands.length, 0);
   await click("Approve plan");
@@ -151,6 +185,10 @@ try {
   assert.equal(
     await first.evaluate(() => Number(document.body.dataset.saves)),
     1,
+  );
+  assert.match(
+    await panel.getAttribute("#tasks a:has-text('Open in T3')", "href"),
+    /^https:\/\/app\.t3\.codes\/threads\//,
   );
   await click("Open conversation");
   await panel.waitForSelector("#messages .assistant");
@@ -196,7 +234,8 @@ try {
     .getByRole("button", { name: "Schedules", exact: true })
     .click();
   await panel.getByPlaceholder("Report goal").fill("Stock report");
-  await click("Schedule this tab");
+  await panel.getByLabel("Select Other report").check();
+  await click("Schedule local report");
   await panel.waitForSelector('#tasks:has-text("Stock report")');
   await close();
   const countBefore = commands.length;
@@ -211,6 +250,7 @@ try {
   await click("Scheduled report · Stock report");
   await click("Copy report to unsent draft");
   assert.match(await panel.inputValue("#ask"), /Stock: 22/);
+  assert.match(await panel.inputValue("#ask"), /Price: 36/);
   assert.equal(commands.length, countBefore);
   await panel.fill("#ask", "");
   await first.evaluate(() => {
@@ -248,6 +288,22 @@ try {
       .click();
     await click(name);
   };
+  await ideas("Read a PDF");
+  const data = await second.pdf();
+  await panel.getByLabel("Choose PDF").setInputFiles({
+    name: "report.pdf",
+    mimeType: "application/pdf",
+    buffer: data,
+  });
+  await panel.waitForFunction(() =>
+    document
+      .querySelector('[placeholder="PDF excerpt"]')
+      ?.value.includes("Price: 36"),
+  );
+  await click("Add PDF excerpt to draft");
+  assert.match(await panel.inputValue("#ask"), /PDF page 1/);
+  await panel.fill("#ask", "");
+  await first.evaluate(() => document.querySelector("iframe").remove());
   await ideas("Select page elements");
   await first.waitForSelector("[data-tea-region]");
   await first.mouse.move(1, 1);
@@ -299,6 +355,110 @@ try {
     await first.evaluate(() => Number(document.body.dataset.saves)),
     1,
   );
+  await panel.click("#taskLauncher");
+  await panel
+    .locator("#tasks")
+    .getByRole("button", { name: "Schedules", exact: true })
+    .click();
+  await panel.getByPlaceholder("Report goal").fill("Analyze stock");
+  await click("Review numeric monitoring");
+  await panel.getByLabel("Track Stock").check();
+  await click("Start numeric monitoring");
+  await panel.waitForSelector('#tasks:has-text("1 T3 turns left")');
+  await click("Pause schedule");
+  await click("Resume schedule");
+  await panel.waitForSelector('#tasks:has-text("Pause schedule")');
+  await close();
+  await first.evaluate(
+    () => (document.querySelector("p").textContent = "Stock: 31"),
+  );
+  const beforeMetric = commands.length;
+  await ctx.serviceWorkers()[0].evaluate(async () => {
+    const [key, item] = Object.entries(
+      await chrome.storage.session.get(null),
+    ).find(([k, v]) => k.startsWith("tea-later:") && v.automation);
+    await chrome.storage.session.set({ [key]: { ...item, when: Date.now() } });
+    await chrome.alarms.create(key, { when: Date.now() + 100 });
+  });
+  await panel.click("#taskLauncher");
+  await panel.waitForSelector(
+    '#tasks:has-text("running · Analyze stock"), #tasks:has-text("done · Analyze stock"), #tasks:has-text("blocked · Analyze stock")',
+  );
+  assert.equal(commands.length, beforeMetric + 2);
+  const packet = commands.at(-1).text;
+  assert.match(packet, /Stock/);
+  assert.match(packet, /31/);
+  assert.doesNotMatch(packet, /PRIVATE|London|Saved|First report|ID-1/);
+  await panel.waitForSelector('#tasks:has-text("done · Analyze stock")');
+  await close();
+  await first.evaluate(() =>
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div style="height:2400px"></div><a href="/other?page=4&query=localonly">More results</a>',
+    ),
+  );
+  await panel.click("#taskLauncher");
+  await click("New task");
+  await panel.getByPlaceholder("What should Tea do?").fill("Explore results");
+  await panel.getByLabel("Allow reviewed actions").check();
+  await panel.getByLabel("Current viewport only").check();
+  await click("Review plan");
+  assert.doesNotMatch(
+    await panel.getByLabel("Source 1", { exact: true }).inputValue(),
+    /More results/,
+  );
+  await click("Approve plan");
+  await click("Approve scroll");
+  await click("Review updated page");
+  assert.match(
+    await panel.getByPlaceholder("Fresh evidence").inputValue(),
+    /More results/,
+  );
+  await click("Share and continue");
+  const nextPage = ctx.waitForEvent("page", { timeout: 10000 });
+  await click("Approve open");
+  await panel.waitForSelector('#tasks:has-text("Opened an inactive tab")');
+  await panel.waitForFunction(() =>
+    document.querySelector("#tasks").innerText.includes("Review updated page"),
+  );
+  const opened = await nextPage;
+  await opened.waitForSelector("p");
+  assert.match(opened.url(), /page=4&query=localonly/);
+  await click("Review updated page");
+  await click("Share and continue");
+  await panel.waitForSelector('#tasks:has-text("Finished research.")');
+  assert.doesNotMatch(JSON.stringify(commands), /localonly/);
+  await panel.locator("#tasks summary").filter({ hasText: "[2]" }).click();
+  panel.once("dialog", (d) => d.accept());
+  const closed = opened.waitForEvent("close", { timeout: 5000 });
+  await click("Review closing this tab");
+  await closed;
+  assert.equal(first.isClosed(), false);
+  await click("Run again");
+  assert.equal(
+    await panel.getByPlaceholder("What should Tea do?").inputValue(),
+    "Explore results",
+  );
+  assert.equal(
+    await panel.getByLabel("Allow reviewed actions").isChecked(),
+    false,
+  );
+  await panel.getByPlaceholder("What should Tea do?").fill("Do not click");
+  await panel.getByLabel("Allow reviewed actions").check();
+  await panel.getByLabel("Time limit").selectOption("5");
+  await click("Review plan");
+  await panel
+    .locator("#tasks summary")
+    .filter({ hasText: "Limit actions and tabs" })
+    .click();
+  await panel.getByLabel("Click controls").uncheck();
+  await click("Approve plan");
+  await panel.waitForSelector('#tasks:has-text("Outside this plan")');
+  assert.equal(
+    await panel.getByRole("button", { name: "Approve click" }).count(),
+    0,
+  );
+  assert.equal(await first.evaluate(() => document.body.dataset.saves), "1");
   assert.deepEqual(errors, []);
   console.log(
     "Pass: background multi-source task across panel reload, manual approval, pause, verified follow-up, T3 request and rich edit undo.",

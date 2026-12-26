@@ -1,8 +1,8 @@
 import { chromium } from "patchright";
 import { resolve } from "node:path";
-export async function launch({ fakeAudio = false } = {}) {
+export async function launch({ fakeAudio = false, profile = "" } = {}) {
   const path = resolve(process.env.SIDECAR_TEST_EXTENSION || "extension");
-  const ctx = await chromium.launchPersistentContext("", {
+  const ctx = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
     headless: true,
     args: [
