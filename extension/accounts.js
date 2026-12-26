@@ -6,14 +6,15 @@ const local = chrome.storage.local,
   memory = chrome.storage.session;
 const prefix = "connection:";
 export async function connections() {
-  await local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+  const persistent = typeof local.setAccessLevel === "function";
+  if (persistent) await local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
   const state = await memory.get(null);
   if (state.session) {
     const old = { ...state.session, id: "original", remember: false };
     await memory.set({ [prefix + old.id]: old });
     await memory.remove("session");
   }
-  const saved = await local.get(null),
+  const saved = persistent ? await local.get(null) : {},
     live = await memory.get(null);
   const accounts = [];
   for (const [key, a] of Object.entries({ ...saved, ...live })) {
@@ -27,6 +28,8 @@ export async function connections() {
   return accounts;
 }
 export async function storeAccount(account) {
+  if (account.remember && typeof local.setAccessLevel !== "function")
+    throw Error("This browser supports session-only pairing.");
   const previous = (await connections()).find((a) => a.id === account.id);
   if (
     previous &&

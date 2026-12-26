@@ -435,7 +435,7 @@ async function connectAccount(raw) {
       ...fresh,
       id: uuid(),
       name,
-      remember: $("remember").checked,
+      remember: $("remember")?.checked ?? false,
     };
     await storeAccount(account);
     await activate(account, windowId);
@@ -778,6 +778,7 @@ $("settings").onclick = guard(async () => {
   remember.checked = !!session.remember;
   const label = el("label", " Remember this browser");
   label.prepend(remember);
+  if (!chrome.storage.local.setAccessLevel) label.hidden = true;
   const save = button("Save account settings", async () => {
     if (
       remember.checked !== !!session.remember &&
@@ -1801,6 +1802,8 @@ await guard(async () => {
   )?.shortcut;
   $("stop").title = binding ? "Review stop (" + binding + ")" : "Review stop";
   windowId = (await chrome.windows.getCurrent()).id;
+  if (!chrome.storage.local.setAccessLevel)
+    $("remember").parentElement.textContent = "Pairing lasts for this browser session.";
   accounts = await connections();
   session = await selected(accounts, windowId);
   if (session) {
