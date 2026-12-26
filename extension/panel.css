@@ -643,6 +643,70 @@ form .remember {
 #level {
   width: 70px;
 }
+#liveOpen {
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+#liveOpen.active {
+  background: var(--brand);
+  color: #fff;
+}
+#liveBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 12px;
+}
+#liveBar[hidden] {
+  display: none;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.live-dot[data-state="listening"] {
+  background: #16a34a;
+}
+.live-dot[data-state="thinking"] {
+  background: #d97706;
+}
+.live-dot[data-state="speaking"] {
+  background: var(--brand);
+}
+.live-dot[data-state="waiting"] {
+  background: #dc2626;
+}
+#liveState {
+  font-weight: 600;
+}
+#liveLevel {
+  width: 56px;
+}
+#liveTranscript {
+  flex: 1 1 110px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+#liveBar button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+#voiceBox hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 12px 0;
+}
 .appList {
   display: grid;
   gap: 8px;
