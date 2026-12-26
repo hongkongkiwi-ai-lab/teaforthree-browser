@@ -6,7 +6,7 @@
 
 <img src="docs/sidebar.png" width="300" alt="Tea for Three open in the test project, showing page and comparison prompts" align="right">
 
-A standalone Chrome side panel for the T3 Code server running on this computer. Version 1.3.0 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
+A standalone Chrome side panel for the T3 Code server running on this computer. Version 1.3.1 targets T3 Code v0.1.18 and orchestration protocol 2. No companion, browser debugging port, fork or separate API key is required. For chat and summaries, T3 must be running and configured with a working model provider. Normal provider usage and charges apply.
 
 ## New in 1.2
 
@@ -70,7 +70,7 @@ On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-
 
 ## Install unpacked and pair on macOS
 
-1. Unzip the local `teaforthree-1.3.0.zip` into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
+1. Unzip the local `teaforthree-1.3.1.zip` into a permanent folder. Alternatively use the [extension](extension/) directory directly. Chrome needs that folder to stay in place.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Pin **Tea for Three** in the Extensions menu. Open an ordinary web page and click the green teacup icon.
 4. With T3 Code running, run this command in Terminal.
