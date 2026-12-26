@@ -2,7 +2,7 @@
 
 ## Automated checks
 
-GitHub Actions runs on pull requests, pushes to main, version tags and manual dispatch. It installs locked dependencies and Patchright Chromium, runs the browser and unit suites against an extracted ZIP and retains the four packages for 14 days. A manual run only builds artifacts. For the same checks locally, use Node 24, run `npm ci --ignore-scripts`, `node_modules/.bin/patchright install chromium` and `npm run verify:ci`.
+GitHub Actions runs on pull requests, pushes to main, version tags and manual dispatch. It installs locked dependencies and Patchright Chromium, runs the browser and unit suites against an extracted ZIP and retains the three packages for 14 days. A manual run only builds artifacts. For the same checks locally, use Node 24, run `npm ci --ignore-scripts`, `node_modules/.bin/patchright install chromium` and `npm run verify:ci`.
 
 The ordinary ZIP includes Tea’s GitHub update feed. The store ZIP omits that field and retains the same extension files. A store upload still needs its own review. GitHub CI does not have the T3 desktop CLI or the extension signing key.
 
@@ -11,8 +11,8 @@ The ordinary ZIP includes Tea’s GitHub update feed. The store ZIP omits that f
 1. Review the main branch and its passing checks. Match the three-part version in the extension manifest, package and lockfile. Use a new version for each release. Start from a clean local checkout of the approved commit.
 2. Push a version tag. For example, for version 1.2.0 use `git tag -a v1.2.0 -m "Tea for Three 1.2.0"` and `git push origin v1.2.0`. Only a matching pushed tag creates a draft. An existing release is never replaced by the workflow. Restrict v* tags to release maintainers in GitHub rulesets.
 3. Wait for the draft. On the signing Mac, check out the exact tagged commit, install locked dependencies and Chromium, sign in with the GitHub CLI and run `npm run release:sign`. This requires the real local T3 CLI and original signing key in `~/.config/teaforthree-browser/release.pem` or a file specified by SIGNING_KEY. Keep the key off GitHub.
-4. The command repeats the checks including T3 integration, signs the self-hosted build, checks its ID, and replaces all four draft ZIPs with the freshly verified local builds. Archive timestamps can differ between machines. It uploads the CRX, updates.xml and SHA256SUMS too. After a partial upload, rerun the command while the release is still a draft.
-5. Review the seven assets and release notes. Test an upgrade from the previous self-hosted version. Publish the draft as the latest stable release only when ready. Existing self-hosted clients use the latest release’s update feed. To roll back, ship a corrected build with a higher version.
+4. The command repeats the checks including T3 integration, signs the self-hosted build, checks its ID, and replaces all three draft ZIPs with the freshly verified local builds. Archive timestamps can differ between machines. It uploads the CRX, updates.xml and SHA256SUMS too. After a partial upload, rerun the command while the release is still a draft.
+5. Review the six assets and release notes. Test an upgrade from the previous self-hosted version. Publish the draft as the latest stable release only when ready. Existing self-hosted clients use the latest release’s update feed. To roll back, ship a corrected build with a higher version.
 
 ## Store submissions
 
@@ -26,7 +26,7 @@ Store review and publication remain manual.
 
 - Chrome and Edge use the store ZIP. The self-hosted ZIP and signed CRX are for GitHub distribution. Do not upload the GitHub update URL to a store.
 - Firefox desktop uses the Firefox ZIP. The port uses a sidebar, a module background script, the promise-based browser API and Firefox data declarations. The minimum is 153 because the extension targets documents by ID. Do not lower it without testing navigation races and [document targeting](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/scripting/InjectionTarget). Validate with web-ext, load temporarily in about:debugging, then submit to [Mozilla Add-ons](https://addons.mozilla.org/developers/). Store signing is required for normal installation.
-- Safari for Mac uses a toolbar popup. Changing focus can close it. Long-running panel interactions and voice need native testing. History, tab grouping, notifications, downloads, managed configuration and selection menus are unavailable in this build. Run `sh ports/safari.sh` on a Mac with Xcode after verification to generate and build an unsigned project. Register the app and extension identifiers with the Apple team, set signing and microphone disclosures, and test before distributing through [App Store Connect](https://developer.apple.com/documentation/safariservices/packaging-and-distributing-safari-web-extensions-with-app-store-connect). Mobile Safari is outside this desktop release.
+- Safari is deferred. Its port stays out of the release pipeline and checksums.
 - Chromium derivatives can differ in sidebar support. Verify the toolbar, site access, page actions and updates in each browser before advertising compatibility. Opera Add-ons is a separate potential channel.
 
 For every new browser, test pairing and disconnect, selection on two tabs, navigation before approval, cancel, microphone permission, scheduled reminders and profile restart. A build or lint pass does not certify these native behaviors.

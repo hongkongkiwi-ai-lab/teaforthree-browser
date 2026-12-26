@@ -12,7 +12,7 @@ Tea for Three is an independent extension, unaffiliated with T3 Tools, Inc. The 
 
 ## Reviewer information
 
-Use the toolbar icon on an ordinary web page. In Firefox use the sidebar. Safari for Mac uses a popup. Try a job search and cancel at the review screen. For a full test, run T3 Code locally with a configured provider and run the following command.
+Use the toolbar icon on an ordinary web page. In Firefox use the sidebar. Try a job search and cancel at the review screen. For a full test, run T3 Code locally with a configured provider and run the following command.
 
 ```sh
 t3 pair --scope orchestration:read --scope orchestration:operate --label TeaForThree

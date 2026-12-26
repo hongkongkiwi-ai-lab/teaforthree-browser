@@ -12,7 +12,9 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 const { version } = JSON.parse(readFileSync("extension/manifest.json"));
 const base = resolve("teaforthree-" + version);
-for (const target of ["firefox", "safari"]) {
+for (const target of process.argv.includes("--include-safari")
+  ? ["firefox", "safari"]
+  : ["firefox"]) {
   const stage = mkdtempSync(join(tmpdir(), "tea-port-"));
   try {
     const folder = join(stage, "extension"),

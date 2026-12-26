@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Fetch exact SHA-256 revision
@@ -38,28 +38,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  safari:
-    needs: build
-    runs-on: macos-15
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - name: Fetch exact SHA-256 revision
-        run: |
-          git init --object-format=sha256
-          git fetch --depth=1 --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
-          git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: tea-packages
-      - run: sh ports/safari.sh
-
   draft:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [build, safari]
-    runs-on: macos-15
+    needs: build
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -75,6 +57,6 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           base="teaforthree-${TAG#v}"
-          test -s "$base.zip" && test -s "$base-store.zip"
+          test -s "$base.zip" && test -s "$base-store.zip" && test -s "$base-firefox.zip"
           gh release create "$TAG" --verify-tag --draft --generate-notes \
-            --title "Tea for Three ${TAG#v}" "$base.zip" "$base-store.zip" "$base-firefox.zip" "$base-safari.zip"
+            --title "Tea for Three ${TAG#v}" "$base.zip" "$base-store.zip" "$base-firefox.zip"
