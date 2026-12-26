@@ -12,6 +12,7 @@ npm test
 npm run e2e
 node tests/everyday-browser.js
 node tests/regression.js
+node tests/transfers-browser.js
 npm run integration
 
 shasum -a 256 -c "$folder.sha"

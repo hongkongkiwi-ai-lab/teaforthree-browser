@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "BlockedOrigins": { "type": "array", "items": { "type": "string" } },
+    "ReadOnly": { "type": "boolean" },
+    "DisableTransfers": { "type": "boolean" },
+    "DisableDiagnostics": { "type": "boolean" },
+    "DisableSchedules": { "type": "boolean" }
+  }
+}

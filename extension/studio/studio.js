@@ -1,3 +1,6 @@
+import { memo, slides, worksheet, columnName } from "./office.js";
+import { transfers, transferPage } from "./transfers.js";
+import { watch, watches, removeWatch, checkWatch } from "../watches.js";
 import { activity, observe, verifyElement } from "./activity.js";
 import { siteRule, ruleKey, allow } from "../rules.js";
 import { documentTool } from "./document.js";
@@ -110,6 +113,8 @@ export function mount(bridge) {
         t.url,
         [
           "design",
+          "upload",
+          "inputs",
           "fill",
           "start",
           "preview",
@@ -119,6 +124,11 @@ export function mount(bridge) {
           "navigate",
           "show",
         ].includes(op),
+        ["monitor", "watch", "diagnose"].includes(op) || func === observe
+          ? "Diagnostics"
+          : func === transferPage
+            ? "Transfers"
+            : undefined,
       );
     const target = { tabId: t.id, ...(doc ? { documentIds: [doc] } : {}) };
     const [r] = await chrome.scripting.executeScript({
@@ -370,6 +380,26 @@ export function mount(bridge) {
           );
         }),
       ),
+      btn("Watch this text", () => {
+        const interval = el("select");
+        interval.setAttribute("aria-label", "Check interval");
+        for (const n of [1, 5, 15])
+          interval.add(new Option("Every " + n + " min", n));
+        show(
+          "Watch for changes",
+          hint(r.url),
+          el("pre", r.text.slice(0, 500)),
+          interval,
+          hint(
+            "For one hour, compare this text locally while the original tab stays open. The panel may close. No refresh or T3 request. Stops on the first change, navigation or loss of access.",
+          ),
+          btn("Start watch", async () => {
+            await assertTab(t);
+            await watch(bridge.account(), t, doc, r.selector, +interval.value);
+            await watchList();
+          }),
+        );
+      }),
       btn("Fix in T3", async () => {
         const expected = field("Text the element should show"),
           observed = field("What went wrong?");
@@ -461,6 +491,45 @@ export function mount(bridge) {
             x.name,
             el("pre", text.slice(0, 4000)),
             btn("Download CSV", () => download("table.csv", text, "text/csv")),
+            btn("Make spreadsheet", () => {
+              const select = el("select"),
+                preview = hint("All cells will be plain text.");
+              select.setAttribute("aria-label", "Column to total");
+              select.add(new Option("No total", "-1"));
+              x.rows[0]?.forEach((name, i) =>
+                select.add(new Option(columnName(i) + " · " + name, i)),
+              );
+              select.onchange = () => {
+                const col = columnName(Number(select.value) + 1);
+                preview.textContent = col
+                  ? "Convert numeric cells and append SUM(" +
+                    col +
+                    "2:" +
+                    col +
+                    x.rows.length +
+                    ") in " +
+                    col +
+                    (x.rows.length + 1)
+                  : "All cells will be plain text.";
+              };
+              show(
+                "Create spreadsheet",
+                hint(
+                  "New workbook · " +
+                    x.rows.length +
+                    " rows. Optionally sum a column below its header.",
+                ),
+                select,
+                preview,
+                el("pre", text.slice(0, 4000)),
+                btn("Save ODS", () =>
+                  download(
+                    "table.ods",
+                    worksheet(x.rows, Number(select.value)),
+                  ),
+                ),
+              );
+            }),
             btn("Chart a column", () => {
               const columns = x.rows[0]?.slice(1) || [];
               if (!columns.length)
@@ -864,7 +933,7 @@ export function mount(bridge) {
       ...items,
       ...(!permissions.includes("notifications")
         ? [
-            btn("Notify when schedules submit or pause", async () => {
+            btn("Notify about watches and schedules", async () => {
               await chrome.permissions.request({
                 permissions: ["notifications"],
               });
@@ -983,11 +1052,16 @@ export function mount(bridge) {
         if (!selected.size || !name.value.trim())
           throw Error("Choose steps and a name.");
         const flows = (await get("flows")) || [];
+        if (
+          flows.length >= 25 ||
+          flows.some((f) => f.name === name.value.trim())
+        )
+          throw Error("Use a unique name and keep at most 25 versions.");
         await put(
           "flows",
           [
             {
-              name: name.value,
+              name: name.value.trim(),
               origin: check(t).origin,
               steps: steps.filter((s) => selected.has(s)),
             },
@@ -995,6 +1069,187 @@ export function mount(bridge) {
           ].slice(0, 25),
         );
         await workflows();
+      }),
+    );
+  }
+  async function watchList() {
+    const items = await watches(bridge.account());
+    show(
+      "Page watches",
+      hint(
+        "Pick a text element and choose Watch this text. Enable optional notifications in Site access. Chrome can delay checks during sleep.",
+      ),
+      ...items.map((w) => {
+        const card = el("div");
+        card.append(
+          el("strong", w.url),
+          hint(" · " + w.status + " · " + w.checks + " checks"),
+          el("div", w.selector),
+          row(
+            ...(w.status === "Watching"
+              ? [
+                  btn("Check now", async () => {
+                    await checkWatch("tea-watch:" + w.id);
+                    await watchList();
+                  }),
+                ]
+              : []),
+            btn("Remove watch", async () => {
+              await removeWatch(w.id);
+              await watchList();
+            }),
+          ),
+        );
+        return card;
+      }),
+    );
+  }
+  async function editFlow(flow) {
+    const title = field(
+      "Version name",
+      flow.name + " v" + ((flow.version || 1) + 1),
+    );
+    const expected = field("Expected final page text", flow.expected || "");
+    const entries = flow.steps.map((step) => ({
+      step,
+      name: field("Control label", step.label),
+    }));
+    const list = el("div");
+    function draw() {
+      list.replaceChildren(
+        ...entries.map((item, i) =>
+          row(
+            el("small", i + 1 + " · " + item.step.tag),
+            item.name,
+            btn("Move up", () => {
+              if (i) {
+                entries.splice(i, 1);
+                entries.splice(i - 1, 0, item);
+                draw();
+              }
+            }),
+            btn("Delete step", () => {
+              entries.splice(i, 1);
+              draw();
+            }),
+          ),
+        ),
+      );
+    }
+    draw();
+    show(
+      "Edit workflow",
+      hint(
+        "Save as a new version. Labels must match a single control on the original site. Use non-sensitive expected text.",
+      ),
+      title,
+      list,
+      expected,
+      btn("Save new version", async () => {
+        const flows = (await get("flows")) || [];
+        if (flows.length >= 25) throw Error("Remove an old version first.");
+        if (
+          !title.value.trim() ||
+          flows.some((f) => f.name === title.value.trim()) ||
+          !entries.length ||
+          entries.some((x) => !x.name.value.trim() || x.name.value.length > 90)
+        )
+          throw Error("Use a unique name and keep at least one labeled step.");
+        await put("flows", [
+          {
+            name: title.value.trim(),
+            origin: flow.origin,
+            version: (flow.version || 1) + 1,
+            expected: expected.value.trim().slice(0, 200),
+            steps: entries.map(({ step, name }) => ({
+              ...step,
+              label: name.value.trim(),
+            })),
+          },
+          ...flows,
+        ]);
+        await workflows();
+      }),
+    );
+  }
+  async function dryRun(flow) {
+    const t = await active();
+    if (check(t).origin !== flow.origin)
+      throw Error("Open " + flow.origin + " first.");
+    const rows = [];
+    let doc;
+    for (const step of flow.steps) {
+      await assertTab(t);
+      const r = await run(
+        t,
+        "dry",
+        { ...step, origin: flow.origin },
+        recordSteps,
+        doc,
+      );
+      doc = r.doc;
+      rows.push(step.label + " · " + r.result);
+    }
+    show(
+      "Dry run",
+      hint(
+        "Current page only. Controls revealed by earlier steps may be missing. Nothing was clicked or filled.",
+      ),
+      el("pre", rows.join("\n")),
+      btn("Back to workflows", workflows),
+    );
+  }
+  const journal = async (job, status) => {
+    if (!job) return;
+    await navigator.locks.request(key("activity"), async () => {
+      const history = (await get("activity")) || [];
+      const entry = {
+        id: job.id,
+        origin: job.flow.origin,
+        version: job.flow.version || 1,
+        time: Date.now(),
+        step: Math.min(job.index + 1, job.flow.steps.length),
+        total: job.flow.steps.length,
+        status,
+      };
+      await put("activity", [entry, ...history].slice(0, 60));
+    });
+  };
+  async function activityLog() {
+    const entries = (await get("activity")) || [];
+    show(
+      "Recent activity",
+      hint(
+        "No automatic retries. After an interruption, check the page before starting again. Field values and page text are excluded.",
+      ),
+      el(
+        "pre",
+        entries
+          .map(
+            (e) =>
+              new Date(e.time).toLocaleString() +
+              " · " +
+              e.origin +
+              " · " +
+              e.step +
+              "/" +
+              e.total +
+              " · " +
+              e.status,
+          )
+          .join("\n") || "No recent steps.",
+      ),
+      btn("Export history", () =>
+        download(
+          "history.json",
+          JSON.stringify(entries, null, 2),
+          "application/json",
+        ),
+      ),
+      btn("Clear history", async () => {
+        await put("activity", []);
+        logs = [];
+        await activityLog();
       }),
     );
   }
@@ -1029,6 +1284,11 @@ export function mount(bridge) {
               : []),
             hint(f.origin),
             el("pre", f.steps.map((s, n) => n + 1 + ". " + s.label).join("\n")),
+            ...(f.expected ? [hint("Expected text · " + f.expected)] : []),
+            row(
+              btn("Dry run", () => dryRun(f)),
+              btn("Edit version", () => editFlow(f)),
+            ),
             btn("Start reviewed replay", async () => {
               const t = await active();
               if (check(t).origin !== f.origin)
@@ -1051,8 +1311,10 @@ export function mount(bridge) {
                 index: 0,
                 paused: false,
                 id: crypto.randomUUID(),
+                deadline: Date.now() + 600000,
               };
               logs = [];
+              await journal(task, "Started");
               await next();
             }),
             btn("Export Patchright test draft", () =>
@@ -1095,6 +1357,7 @@ export function mount(bridge) {
   });
   function finish(text) {
     hideActivity(task);
+    journal(task, text).catch(() => report("Unable to save activity.", true));
     task = null;
     log(text);
     sync();
@@ -1109,9 +1372,29 @@ export function mount(bridge) {
     if (!job) return;
     const { flow, t, index } = job;
     if (index >= flow.steps.length) {
-      finish("All steps reviewed. Confirm the final site state.");
+      if (flow.expected) {
+        try {
+          await assertTab(t);
+          const r = await run(
+            t,
+            "expect",
+            { expected: flow.expected },
+            recordSteps,
+            job.doc,
+          );
+          finish(
+            r.result
+              ? "Expected text found."
+              : "Expected text missing. Check the page.",
+          );
+        } catch {
+          finish("Final check unavailable. Check the page.");
+        }
+      } else finish("All steps reviewed. Confirm the final site state.");
       return;
     }
+    if (Date.now() > job.deadline || index >= 20)
+      return finish("Workflow budget reached. Review before restarting.");
     const step = flow.steps[index];
     await assertTab(t);
     const { doc } = await run(
@@ -1146,7 +1429,11 @@ export function mount(bridge) {
         if (task !== job || job.index !== index || job.paused) return;
         await assertTab(t);
         if (task !== job || job.paused || !dialog.open) return;
+        if (Date.now() > job.deadline) return finish("Workflow timed out.");
         job.paused = true;
+        await journal(job, "Approved · outcome unknown until verified");
+        if (task !== job || !dialog.open) return;
+        await assertTab(t);
         log("Requested " + step.label);
         try {
           const outcome = await run(
@@ -1158,11 +1445,12 @@ export function mount(bridge) {
           );
           if (task !== job) return;
           log(outcome.result);
+          await journal(job, outcome.result);
+          if (task !== job) return;
         } catch {
           finish("Outcome uncertain. Check the page before retrying.");
           return;
         }
-        job.index++;
         job.verify = true;
 
         show(
@@ -1170,6 +1458,8 @@ export function mount(bridge) {
           hint(logs.at(-1)),
           hint("Did the expected change happen?"),
           btn("Yes, continue", async () => {
+            await journal(job, "Confirmed by user");
+            job.index++;
             job.verify = false;
             job.paused = false;
             await next();
@@ -1257,6 +1547,24 @@ export function mount(bridge) {
         : []),
     );
   }
+  const websiteFiles = transfers({
+    active,
+    check,
+    run,
+    show,
+    hint,
+    el,
+    btn,
+    row,
+    field,
+    label,
+    assertTab,
+    download,
+    put,
+    get,
+    report,
+    dialog,
+  });
   async function files() {
     const input = field("Choose document", "", "file");
     input.accept = ".txt,.md,.csv,.tsv,.json";
@@ -1300,6 +1608,19 @@ export function mount(bridge) {
             btn("Save last answer as Markdown", () =>
               download("answer.md", reply),
             ),
+            btn("Make document", () => {
+              const title = field("Document heading", "Research notes"),
+                body = field("Document text", reply, "area");
+              show(
+                "Edit document",
+                title,
+                body,
+                hint("Check citations and add any source URLs you need."),
+                btn("Save ODT", () =>
+                  download("notes.odt", memo(title.value, body.value)),
+                ),
+              );
+            }),
             btn("Make slides", () => {
               const text = field(
                 "Slide text",
@@ -1312,22 +1633,26 @@ export function mount(bridge) {
                   "Separate slides with --- on a line. The first line is the heading. Include source links as needed.",
                 ),
                 text,
-                btn("Save HTML slides", () => {
-                  const sections = text.value
-                    .split(/^---\s*$/m)
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .map((part) => {
-                      const [heading, ...rest] = part.split("\n");
-                      return { heading, body: rest.join("\n") };
-                    });
-                  if (!sections.length) throw Error("Enter some slide text.");
-                  download(
-                    "slides.html",
-                    exportPage(sections[0].heading, sections),
-                    "text/html",
-                  );
-                }),
+                ...["Save HTML slides", "Save ODP"].map((format) =>
+                  btn(format, () => {
+                    const sections = text.value
+                      .split(/^---\s*$/m)
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                      .map((part) => {
+                        const [heading, ...rest] = part.split("\n");
+                        return { heading, body: rest.join("\n") };
+                      });
+                    if (!sections.length) throw Error("Enter some slide text.");
+                    if (format === "Save ODP")
+                      return download("slides.odp", slides(sections));
+                    download(
+                      "slides.html",
+                      exportPage(sections[0].heading, sections),
+                      "text/html",
+                    );
+                  }),
+                ),
               );
             }),
             btn("Save as HTML document", () => {
@@ -1396,7 +1721,10 @@ export function mount(bridge) {
         "Workflows",
         [
           ["Record or replay", workflows],
+          ["Page watches", watchList],
           ["Files and exports", files],
+          ["Website files", websiteFiles],
+          ["Recent activity", activityLog],
           ["Site access", sites],
         ],
       ],
@@ -1422,6 +1750,10 @@ export function mount(bridge) {
             btn(
               task.verify ? "Result verified, continue" : "Resume workflow",
               () => {
+                if (task.verify) {
+                  journal(task, "Confirmed by user");
+                  task.index++;
+                }
                 task.verify = false;
                 task.paused = false;
                 return next();

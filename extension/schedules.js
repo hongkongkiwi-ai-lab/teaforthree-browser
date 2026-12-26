@@ -1,3 +1,4 @@
+import { policyCheck } from "./rules.js";
 import { client, createThread, message, uuid } from "./t3.js";
 
 const prefix = "tea-job:";
@@ -21,6 +22,7 @@ export async function removeJob(account, id) {
   });
 }
 export async function schedule(account, { project, model, text, when, daily }) {
+  await policyCheck(null, false, "Schedules");
   if (
     !text.trim() ||
     !project.id ||
@@ -139,6 +141,7 @@ export async function wake(key) {
     job.status = "Delivery unconfirmed. Check T3 before scheduling again.";
     await save();
     try {
+      await policyCheck(null, false, "Schedules");
       await dispatchJob(client(account), job, save);
       job.status = "Submitted to T3";
       if (next && next < account.expires) {

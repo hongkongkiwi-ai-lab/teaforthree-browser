@@ -57,3 +57,5 @@ chrome.storage.onChanged.addListener(async (changes) => {
       .catch(() => {});
   }
 });
+import { checkWatch } from "./watches.js";
+chrome.alarms.onAlarm.addListener(({ name }) => checkWatch(name));

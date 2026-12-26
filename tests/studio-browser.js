@@ -82,6 +82,29 @@ export async function studioChecks(panel, page) {
     () => (document.querySelector("button").textContent = "Save"),
   );
   await close();
+  await tools("Record or replay");
+  await click("Sample · 1 steps");
+  await click("Dry run");
+  await panel.waitForSelector('#studio:has-text("Save · Ready")');
+  assert.equal(await page.innerText("button"), "Save");
+  await click("Back to workflows");
+  await click("Sample · 1 steps");
+  await click("Edit version");
+  await panel.getByPlaceholder("Expected final page text").fill("Saved");
+  await click("Save new version");
+  await click("Sample v2 · 1 steps");
+  await click("Start reviewed replay");
+  await click("Apply this click");
+  await click("Yes, continue");
+  await panel.waitForSelector('#studio:has-text("Expected text found")');
+  await close();
+  await page.evaluate(
+    () => (document.querySelector("button").textContent = "Save"),
+  );
+  await tools("Recent activity");
+  assert.match(await panel.innerText("#studio"), /Confirmed by user/);
+  assert.doesNotMatch(await panel.innerText("#studio"), /New example/);
+  await close();
   await tools("Prepare form");
   await panel.getByPlaceholder("New value").fill("Alice");
   await click("Review changes");

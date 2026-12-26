@@ -92,6 +92,28 @@ export async function recordSteps(op, step) {
     delete state.steps;
     return steps;
   }
+  if (op === "dry") {
+    if (step.origin !== location.origin || location.pathname !== step.path)
+      return "Different site or path";
+    if (step.tag === "input") {
+      const fields = [...document.querySelectorAll("input")].filter(
+        (e) =>
+          eligible(e) && fieldLabel(e) === step.label && e.type === step.type,
+      );
+      return fields.length !== 1
+        ? "Missing or ambiguous"
+        : fields[0].value
+          ? "Already filled"
+          : "Ready";
+    }
+    const matches = [...document.querySelectorAll(selector)].filter(
+      (e) =>
+        safe(e) &&
+        Object.entries(describe(e)).every(([key, v]) => step[key] === v),
+    );
+    return matches.length === 1 ? "Ready" : "Missing or ambiguous";
+  }
+  if (op === "expect") return document.body.innerText.includes(step.expected);
   if (op === "preview") {
     if (step.origin !== location.origin) return { error: "Site changed." };
     delete step.origin;

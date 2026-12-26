@@ -41,3 +41,21 @@ test("charts require numeric values and a label", () => {
     ),
   );
 });
+import { restrict } from "../extension/rules.js";
+import { safeName } from "../extension/studio/transfers.js";
+test("managed rules constrain matching origins, writes and selected features", () => {
+  const site = "https://example.org/page";
+  assert.throws(() =>
+    restrict({ BlockedOrigins: ["https://example.org"] }, site, false),
+  );
+  assert.throws(() => restrict({ ReadOnly: true }, site, true));
+  for (const f of ["Schedules", "Diagnostics", "Transfers"])
+    assert.throws(() => restrict({ ["Disable" + f]: true }, site, false, f));
+  assert.doesNotThrow(() => restrict({ ReadOnly: true }, site, false));
+});
+test("download names stay in the Chrome download folder", () => {
+  assert.equal(
+    safeName("https://example.org/%2E%2E%2Freport.csv"),
+    "_report.csv",
+  );
+});

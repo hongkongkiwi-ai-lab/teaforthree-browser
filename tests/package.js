@@ -11,6 +11,8 @@ execFileSync(
     "-X",
     output,
     "manifest.json",
+    "managed.json",
+    "watches.js",
     "panel.html",
     "panel.css",
     "brew.svg",
@@ -27,6 +29,8 @@ execFileSync(
     "t3.js",
     ...[
       "studio.js",
+      "transfers.js",
+      "office.js",
       "activity.js",
       "document.js",
       "workflows.js",
