@@ -504,8 +504,8 @@ export function workspace({ context, draft, plan, refresh }) {
             target.widgets = saved.widgets;
             previewBoard();
           }
-          baseline = structuredClone(saved.widgets);
           if (target !== shared) return;
+          baseline = structuredClone(saved.widgets);
           target.revision = saved.revision;
           if (!current()) continue;
           revision = saved.revision;

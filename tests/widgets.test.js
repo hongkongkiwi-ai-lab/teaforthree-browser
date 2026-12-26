@@ -152,3 +152,15 @@ test("thread checkpoints preserve choices and reject private data, prose and mal
     { format: "tea-choices", id: "a", revision: 1, widgets },
   );
 });
+import { readFileSync } from "node:fs";
+test("comparison widget sorting and table toggle respect active filter", () => {
+  const src = readFileSync(new URL("../extension/widgets.js", import.meta.url), "utf8");
+  const plotStart = src.indexOf("function plot(restore = false)");
+  assert.ok(plotStart > 0);
+  const plotBlock = src.slice(plotStart, plotStart + 900);
+  assert.match(plotBlock, /!buttons\[[^\]]+\]\.hidden/);
+  const toggleStart = src.indexOf('control("View table"');
+  assert.ok(toggleStart > 0);
+  const toggleBlock = src.slice(toggleStart, toggleStart + 300);
+  assert.match(toggleBlock, /buttons\.some\(\(b\)\s*=>\s*!b\.hidden\)/);
+});

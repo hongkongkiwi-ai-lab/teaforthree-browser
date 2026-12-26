@@ -50,4 +50,5 @@ test("only the reviewed spreadsheet total becomes a formula", async () => {
   assert.match(sheet, /office:value="5"/);
   assert.ok(sheet.includes("<text:p>=1+2</text:p>"));
   assert.throws(() => worksheet([["Test"], ["=1"]], 0));
+  assert.throws(() => worksheet([]));
 });

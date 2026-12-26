@@ -359,6 +359,10 @@ export function mountVoice({ account, insert, available }) {
       if (play === p) $("pauseSpeech").disabled = false;
     } catch {
       if (play !== p) return;
+      p.audio?.pause();
+      p.audio = null;
+      if (p.url) URL.revokeObjectURL(p.url);
+      p.url = "";
       say("T3 playback unavailable. Trying a local system voice.");
       const fallback =
         voices.find((v) => v.lang.startsWith(navigator.language.slice(0, 2))) ||

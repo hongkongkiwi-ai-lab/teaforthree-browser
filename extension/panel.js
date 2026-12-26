@@ -2106,6 +2106,7 @@ async function send(direct = false) {
       instanceId: $("provider").value.trim(),
       model: $("slug").value.trim(),
     };
+  if (!project.value) throw Error("Add a project in T3 Code, then refresh.");
   let id = $("thread").value;
   if (!id && (!model.instanceId || !model.model))
     throw Error("Enter the provider instance and model ID from T3.");
@@ -2705,10 +2706,11 @@ async function interruptActiveRunForLive() {
   interrupting = id;
   try {
     await api.dispatch({
-      type: "thread.turn.interrupt",
+      type: "run.interrupt",
       threadId,
       runId: id,
       commandId: uuid(),
+      holdQueue: true,
     });
     await read();
   } catch {

@@ -75,7 +75,12 @@ export async function observePage(request) {
   const actionInfo = (e) => {
     let to;
     if (e.matches("a[href]")) {
-      const link = new URL(e.href, location.href);
+      let link;
+      try {
+        link = new URL(e.href, location.href);
+      } catch {
+        return;
+      }
       if (
         !/^https?:$/.test(link.protocol) ||
         link.password ||

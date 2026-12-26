@@ -71,16 +71,20 @@ export async function transferPage(op, data) {
           .filter(visible)
           .map((e) => e.href)
           .filter((href) => {
-            const u = new URL(href);
-            return (
-              u.origin === location.origin &&
-              !u.username &&
-              !u.password &&
-              !u.search &&
-              !u.hash &&
-              /\.(csv|txt|pdf|png|jpe?g|webp|md|tsv)$/i.test(u.pathname) &&
-              u.protocol === location.protocol
-            );
+            try {
+              const u = new URL(href);
+              return (
+                u.origin === location.origin &&
+                !u.username &&
+                !u.password &&
+                !u.search &&
+                !u.hash &&
+                /\.(csv|txt|pdf|png|jpe?g|webp|md|tsv)$/i.test(u.pathname) &&
+                u.protocol === location.protocol
+              );
+            } catch {
+              return false;
+            }
           }),
       ),
     ].slice(0, 60);
@@ -121,10 +125,16 @@ export async function transferPage(op, data) {
 }
 export function safeName(href) {
   const segment = new URL(href).pathname.split("/").pop();
-  return decodeURIComponent(segment)
-    .replace(/[^A-Za-z0-9._ -]/g, "_")
-    .replace(/^[ .]+/, "")
-    .slice(-100);
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {}
+  return (
+    decoded
+      .replace(/[^A-Za-z0-9._ -]/g, "_")
+      .slice(-100)
+      .replace(/^[ .]+/, "") || "download"
+  );
 }
 export function transfers({
   active,
@@ -347,7 +357,8 @@ export function transfers({
                     saveAs: false,
                   });
                   item.id = current;
-                  if (cancel) await chrome.downloads.cancel(current);
+                  if (cancel)
+                    await chrome.downloads.cancel(current).catch(() => {});
                   for (let n = 0; n < 100; n++) {
                     const [d] = await chrome.downloads.search({ id: current });
                     if (!d) break;

@@ -90,3 +90,42 @@ test("scheduled turns reject changed destinations or overlapping work before mes
     /Previous run unresolved/,
   );
 });
+import { readFileSync } from "node:fs";
+import { screenshot } from "../extension/images.js";
+test("screenshot rejects cleanly when active tab closes during capture", async (t) => {
+  const prev = globalThis.chrome;
+  t.after(() => {
+    if (prev === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prev;
+  });
+  let calls = 0;
+  globalThis.chrome = {
+    storage: {
+      managed: { get: async () => ({}) },
+      local: { get: async () => ({}) },
+    },
+    tabs: {
+      query: async () =>
+        ++calls === 1
+          ? [{ id: 1, windowId: 1, url: "https://example.com/" }]
+          : [],
+      captureVisibleTab: async () => "data:image/png;base64,AAAA",
+    },
+  };
+  await assert.rejects(screenshot(), /Tab changed during capture/);
+});
+test("voice TTS fallback clears failed audio before falling back to system voice", () => {
+  const src = readFileSync(new URL("../extension/voice.js", import.meta.url), "utf8");
+  const idx = src.indexOf('say("T3 playback unavailable.');
+  assert.ok(idx > 0);
+  const block = src.slice(idx - 160, idx + 320);
+  assert.match(block, /p\.audio\s*=\s*null/);
+  assert.match(block, /URL\.revokeObjectURL\(p\.url\)/);
+});
+test("page act matches saved element by identity so scroll/highlight does not invalidate viewport IDs", () => {
+  const src = readFileSync(new URL("../extension/page.js", import.meta.url), "utf8");
+  const idx = src.indexOf('if (request.op === "act")');
+  assert.ok(idx > 0);
+  const block = src.slice(idx, idx + 650);
+  assert.match(block, /controls\(\)\.find\(\(x\)\s*=>\s*x\.el\s*===\s*previous\.el\)/);
+});

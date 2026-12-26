@@ -532,8 +532,8 @@ export async function advance(id, account, event, payload) {
     }
     try {
       if (
-        ["dispatching", "applying", "ready"].includes(j.status) &&
-        event !== "send"
+        ["dispatching", "applying"].includes(j.status) ||
+        (j.status === "ready" && event !== "send" && event !== "pause")
       ) {
         await save(
           j,
@@ -550,6 +550,7 @@ export async function advance(id, account, event, payload) {
         );
       } else if (event === "resume" && j.status === "paused") {
         await save(j, j.resume, "Resumed.");
+        if (j.status === "ready") await dispatch(j, 0);
       } else if (event === "send" && j.status === "ready") await dispatch(j, 0);
       else if (event === "poll" && j.status === "running") await poll(j);
       else if (event === "apply") await apply(j, payload);

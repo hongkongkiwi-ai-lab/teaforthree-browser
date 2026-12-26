@@ -139,7 +139,7 @@ export function columnName(n) {
   return name;
 }
 export function worksheet(rows, sum = -1) {
-  const width = Math.max(...rows.map((r) => r.length));
+  const width = Math.max(0, ...rows.map((r) => r.length));
   if (!width || width > 40 || rows.length > 500)
     throw Error("Choose a table with 1–40 columns and up to 500 rows.");
   let total = 0;

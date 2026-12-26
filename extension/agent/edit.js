@@ -35,7 +35,7 @@ export function editSelection(op, { key, url, replacement }) {
       !range.collapsed &&
       range.startContainer === range.endContainer &&
       range.startContainer.nodeType === 3 &&
-      range.startContainer.parentElement.isContentEditable;
+      range.startContainer.parentElement?.isContentEditable;
     if (input.length + Number(!!rich) !== 1)
       return fail(
         "Select one passage inside a text field or one rich-text paragraph.",

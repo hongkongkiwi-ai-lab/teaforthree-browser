@@ -16,7 +16,7 @@ export async function screenshot(expected) {
     active: true,
     currentWindow: true,
   });
-  if (before.id !== after.id || before.url !== after.url)
+  if (!after || before.id !== after.id || before.url !== after.url)
     throw Error("Tab changed during capture. Try again.");
   return data;
 }

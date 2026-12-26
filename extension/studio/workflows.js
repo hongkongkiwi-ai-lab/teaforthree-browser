@@ -13,7 +13,13 @@ export async function recordSteps(op, step, urlAtReview) {
     ) &&
     (!e.href ||
       (/^https?:/.test(e.href) &&
-        new URL(e.href).origin === location.origin &&
+        (() => {
+          try {
+            return new URL(e.href).origin === location.origin;
+          } catch {
+            return false;
+          }
+        })() &&
         !e.hasAttribute("download") &&
         !e.target));
   const describe = (e) => ({
@@ -305,9 +311,9 @@ export async function gif(frames) {
     await img.decode();
     if (frame === frames[0]) {
       canvas.width = Math.min(720, img.width);
-      canvas.height = Math.min(
-        800,
-        Math.round((canvas.width * img.height) / img.width),
+      canvas.height = Math.max(
+        1,
+        Math.min(800, Math.round((canvas.width * img.height) / img.width)),
       );
     }
     const { width: w, height: h } = canvas;

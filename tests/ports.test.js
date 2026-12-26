@@ -32,6 +32,10 @@ for (const firefox of [true, false])
         await api.permissions.contains({ permissions: ["downloads"] }),
         firefox,
       );
+      assert.equal(
+        await api.permissions.contains({ permissions: ["nativeMessaging"] }),
+        firefox,
+      );
       assert.deepEqual(
         await api.storage.managed.get(null),
         firefox ? { ReadOnly: true } : {},

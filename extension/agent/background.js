@@ -188,7 +188,10 @@ export async function checkRequest(key) {
             role: m.role,
           });
       } else {
-        if (item.when > Date.now()) return;
+        if (item.when > Date.now()) {
+          await chrome.alarms.create(key, { when: item.when });
+          return;
+        }
         if (item.processing)
           throw Error("Interrupted schedule. Check the prior result.");
         await db.set({ [key]: { ...item, processing: true } });

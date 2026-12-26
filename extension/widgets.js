@@ -207,9 +207,13 @@ export function comparison(
       }
       list.append(b);
     }
+    const visible = indices.find((i) => !buttons[i].hidden);
     selected =
-      restore && rows[state?.data.selected] ? state.data.selected : indices[0];
+      restore && rows[state?.data.selected]
+        ? state.data.selected
+        : (visible ?? indices[0]);
     show();
+    detail.hidden = !region.hidden || !buttons.some((b) => !b.hidden);
     if (!restore) persist();
   }
   picker.onchange = () => plot();
@@ -237,7 +241,8 @@ export function comparison(
   region.append(grid);
   const toggle = control("View table", () => {
     region.hidden = !region.hidden;
-    list.hidden = detail.hidden = tools.hidden = !region.hidden;
+    list.hidden = tools.hidden = !region.hidden;
+    detail.hidden = !region.hidden || !buttons.some((b) => !b.hidden);
     toggle.textContent = region.hidden ? "View table" : "View cards";
     persist();
   });

@@ -1049,7 +1049,9 @@ export function mount(bridge) {
         await bridge.storage().remove(keys);
         frames = [];
         logs = [];
+        if (task) hideActivity(task);
         task = null;
+        await sync();
         report("Cleared.");
       }),
     );
@@ -1688,9 +1690,11 @@ export function mount(bridge) {
     sample.alt = "Latest frame";
     let stopped = false,
       paused = false,
+      epoch = 0,
       timer;
     const halt = () => {
       stopped = true;
+      epoch++;
       clearTimeout(timer);
       dialog.removeEventListener("close", halt);
     };
@@ -1720,33 +1724,38 @@ export function mount(bridge) {
         btn("Discard recording", media),
       );
     };
-    const tick = async () => {
-      if (stopped || paused) return;
+    const tick = async (myEpoch = epoch) => {
+      if (stopped || paused || myEpoch !== epoch) return;
       try {
         await assertTab(t);
         if (!(await run(t, "inspect", {}, verify, doc)).result)
           throw Error("Capture interrupted.");
-        if (stopped || paused) return;
+        if (stopped || paused || myEpoch !== epoch) return;
         const url = await screenshot(t);
         if (!(await run(t, "inspect", {}, verify, doc)).result)
           throw Error("Capture interrupted.");
-        if (stopped || paused) return;
+        if (stopped || paused || myEpoch !== epoch) return;
         pending.push(url);
         sample.src = url;
         if (pending.length + frames.length >= 12)
           return finish("Frame limit reached.");
         info.textContent = "● Recording · " + pending.length + " captured";
-        timer = setTimeout(tick, 1200);
+        timer = setTimeout(() => tick(myEpoch), 1200);
       } catch {
-        finish("Capture stopped. Check tab and permissions.");
+        if (myEpoch === epoch)
+          finish("Capture stopped. Check tab and permissions.");
       }
     };
     const toggle = btn("Pause recording", () => {
       paused = !paused;
+      epoch++;
       clearTimeout(timer);
       toggle.textContent = paused ? "Resume recording" : "Pause recording";
       info.textContent = paused ? "Paused" : "● Recording";
-      if (!paused) timer = setTimeout(tick, 1200);
+      if (!paused) {
+        const nextEpoch = epoch;
+        timer = setTimeout(() => tick(nextEpoch), 1200);
+      }
     });
     show(
       "Timed demo",
@@ -2030,9 +2039,9 @@ export function mount(bridge) {
         ? [
             btn(
               task.verify ? "Result verified, continue" : "Resume workflow",
-              () => {
+              async () => {
                 if (task.verify) {
-                  journal(task, "Confirmed by user");
+                  await journal(task, "Confirmed by user");
                   task.index++;
                 }
                 task.verify = false;

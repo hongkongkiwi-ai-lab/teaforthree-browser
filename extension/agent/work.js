@@ -334,10 +334,12 @@ export function businessTools(ui) {
                 grid = anchor.closest("[role=grid]");
               if (!grid) return null;
               const lines = [...grid.querySelectorAll("[role=row]")];
-              const start = lines.indexOf(anchor.closest("[role=row]")),
-                col = [
-                  ...lines[start].querySelectorAll("[role=gridcell]"),
-                ].indexOf(anchor);
+              const start = lines.indexOf(anchor.closest("[role=row]"));
+              if (start < 0) return null;
+              const col = [
+                ...lines[start].querySelectorAll("[role=gridcell]"),
+              ].indexOf(anchor);
+              if (col < 0) return null;
               const cells = rows.flatMap((row, i) =>
                 row.map(
                   (v, j) =>

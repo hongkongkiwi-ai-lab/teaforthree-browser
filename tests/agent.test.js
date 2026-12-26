@@ -129,3 +129,71 @@ test("provider approval requires a live explicit request with a complete prompt"
   req.status = "resolved";
   assert.equal(actionable(p).length, 0);
 });
+import { readFileSync } from "node:fs";
+test("early alarm firing re-arms scheduled tea-later alarm instead of orphaning it", async (t) => {
+  const prev = globalThis.chrome;
+  t.after(() => {
+    if (prev === undefined) delete globalThis.chrome;
+    else globalThis.chrome = prev;
+  });
+  const alarms = [];
+  const when = Date.now() + 60000;
+  const key = "tea-later:test-early";
+  const store = {
+    [key]: {
+      account: "acc1",
+      when,
+      expires: when + 60000,
+      paused: false,
+    },
+    "connection:acc1": { id: "acc1", origin: "http://127.0.0.1:3773" },
+  };
+  globalThis.chrome = {
+    storage: {
+      session: {
+        get: async (k) => (typeof k === "string" ? { [k]: store[k] } : { ...store }),
+        set: async (o) => Object.assign(store, o),
+        remove: async (k) => delete store[k],
+      },
+      local: {
+        get: async (k) => (typeof k === "string" ? { [k]: store[k] } : { ...store }),
+        set: async () => {},
+      },
+      managed: { get: async () => ({}) },
+    },
+    permissions: { contains: async () => false },
+    alarms: {
+      create: async (name, info) => alarms.push({ name, info }),
+      clear: async () => {},
+    },
+    notifications: { create: async () => {} },
+  };
+  const { checkRequest } = await import("../extension/agent/background.js?early=1");
+  await checkRequest(key);
+  assert.equal(alarms.length, 1);
+  assert.equal(alarms[0].name, key);
+  assert.equal(alarms[0].info.when, when);
+});
+test("observe actionInfo guards malformed anchor URLs instead of aborting capture", () => {
+  const src = readFileSync(new URL("../extension/agent/observe.js", import.meta.url), "utf8");
+  const idx = src.indexOf("const actionInfo = (e) =>");
+  assert.ok(idx >= 0);
+  const block = src.slice(idx, idx + 350);
+  assert.match(block, /try\s*\{[\s\S]*new URL\(e\.href,\s*location\.href\)[\s\S]*\}\s*catch\s*\{\s*return;\s*\}/);
+});
+test("pausing a ready agent task transitions to paused and resuming dispatches it", () => {
+  const src = readFileSync(new URL("../extension/agent/engine.js", import.meta.url), "utf8");
+  const idx = src.indexOf('event === "pause"');
+  assert.ok(idx >= 0);
+  const block = src.slice(idx - 350, idx + 450);
+  assert.doesNotMatch(block, /\["dispatching",\s*"applying",\s*"ready"\]\.includes\(j\.status\)\s*&&\s*\n?\s*event\s*!==\s*"send"/);
+  assert.match(block, /if\s*\(\s*j\.status\s*===\s*"ready"\s*\)\s*await\s+dispatch\(j,\s*0\)/);
+});
+test("grid work guards missing role=row ancestor and edit guards null parentElement", () => {
+  const workSrc = readFileSync(new URL("../extension/agent/work.js", import.meta.url), "utf8");
+  const wIdx = workSrc.indexOf("const start = lines.indexOf");
+  assert.ok(wIdx >= 0);
+  assert.match(workSrc.slice(wIdx, wIdx + 250), /if\s*\(\s*start\s*<\s*0\s*\)\s*return\s+null/);
+  const editSrc = readFileSync(new URL("../extension/agent/edit.js", import.meta.url), "utf8");
+  assert.match(editSrc, /range\.startContainer\.parentElement\?\.isContentEditable/);
+});

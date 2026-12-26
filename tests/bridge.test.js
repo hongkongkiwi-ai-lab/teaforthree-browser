@@ -96,4 +96,23 @@ test("native grants, revision conflicts, browser review and revocation across pr
     }),
   );
   assert.deepEqual(moved.widgets[0].checked, [false, true, true]);
+  const nullArgs = tool("read", null);
+  assert.ok(nullArgs.isError);
+  assert.doesNotMatch(nullArgs.content[0].text, /Cannot read properties of null/);
+});
+
+test("manage.mjs handles missing database without crashing or creating one", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "tea-manage-empty-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const r = spawnSync(process.execPath, ["bridge/manage.mjs", "list"], {
+    env: { ...process.env, TEA_DATA: dir },
+  });
+  assert.equal(r.status, 0, r.stderr.toString());
+  const rev = spawnSync(
+    process.execPath,
+    ["bridge/manage.mjs", "revoke", "missing-id"],
+    { env: { ...process.env, TEA_DATA: dir } },
+  );
+  assert.equal(rev.status, 0, rev.stderr.toString());
+  assert.match(rev.stdout.toString(), /No matching board/);
 });

@@ -100,13 +100,14 @@ export async function inspectPage(request) {
     const saved = globalThis.__teaforthree?.get(request.key);
     if (request.kind !== "highlight" && saved?.context !== context())
       throw Error("Page details changed. Review again.");
-    const current = controls().find((x) => x.info.id === request.id);
     const previous = saved?.find((x) => x.info.id === request.id);
+    const current = previous && controls().find((x) => x.el === previous.el);
     if (
       !current ||
       !previous ||
       current.el !== previous.el ||
-      previous.signature !== JSON.stringify(current.info) ||
+      previous.signature !==
+        JSON.stringify({ ...current.info, id: previous.info.id }) ||
       previous.href !== current.el.href ||
       previous.formAction !== current.el.form?.action ||
       previous.page !== location.href ||

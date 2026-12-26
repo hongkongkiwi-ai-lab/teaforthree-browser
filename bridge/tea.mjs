@@ -189,7 +189,14 @@ function rpc(m) {
           {
             type: "text",
             text: JSON.stringify(
-              execute(params.name.slice(4), params.arguments),
+              execute(
+                params.name.slice(4),
+                params.arguments &&
+                  typeof params.arguments === "object" &&
+                  !Array.isArray(params.arguments)
+                  ? params.arguments
+                  : {},
+              ),
             ),
           },
         ],

@@ -4,7 +4,9 @@ const api = globalThis.browser;
 const manifest = api.runtime.getManifest();
 const firefox = Boolean(manifest.sidebar_action);
 const unsupported = new Set(
-  firefox ? [] : ["downloads", "history", "notifications", "tabGroups"],
+  firefox
+    ? []
+    : ["downloads", "history", "nativeMessaging", "notifications", "tabGroups"],
 );
 function permission(method, request) {
   if (request.permissions?.some((p) => unsupported.has(p)))
