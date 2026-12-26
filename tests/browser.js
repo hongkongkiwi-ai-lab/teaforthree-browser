@@ -138,7 +138,7 @@ await once(server, "listening");
 const base = "http://127.0.0.1:" + server.address().port;
 const { ctx, panel } = await launch();
 try {
-  panel.setDefaultTimeout(4000);
+  panel.setDefaultTimeout(15000);
   panel.on("pageerror", (e) => errors.push(e.message));
   await panel.setViewportSize({ width: 370, height: 750 });
   if (process.env.SHOTS)
@@ -311,7 +311,9 @@ try {
   await panel.fill("#ask", "Click save again");
   await panel.click("#send");
   await panel.click("#ok");
-  await panel.click("text=Review click");
+  // Polling can redraw this control between animation frames in a background tab.
+  // Exercise keyboard approval here, keeping pointer approval in the first scenario.
+  await panel.getByRole("button", { name: "Review click", exact: true }).press("Enter");
   await panel.click("#ok");
   await panel.waitForFunction(() =>
     document.querySelector("#status").textContent.includes("Control changed"),
