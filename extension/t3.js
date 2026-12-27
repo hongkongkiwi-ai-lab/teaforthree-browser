@@ -10,6 +10,16 @@ export function parsePair(input) {
     url = new URL(
       url.searchParams.get("url") || url.searchParams.get("pairingUrl"),
     );
+  // t3 pair can advertise this computer's LAN address. Only contact loopback.
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) {
+    const [a, b] = url.hostname.split(".").map(Number);
+    if (
+      a === 10 ||
+      (a === 192 && b === 168) ||
+      (a === 172 && b >= 16 && b <= 31)
+    )
+      url.hostname = "127.0.0.1";
+  }
   if (
     url.protocol !== "http:" ||
     !["127.0.0.1", "localhost"].includes(url.hostname) ||

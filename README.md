@@ -95,7 +95,7 @@ On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-
 t3 pair --scope orchestration:read --scope orchestration:operate --label TeaForThree
 ```
 
-5. Optionally check **Remember this browser** first. Paste the full **Pairing URL** or the output of the pairing command into the field. Pasting connects immediately. Use only the output of your own T3 instance and treat it like a password.
+5. Optionally check **Remember this browser** first. Paste the full **Pairing URL** or the output of the pairing command into the field. Pasting connects automatically. If T3 prints a private IPv4 address, Tea uses the same port on 127.0.0.1. Run the command on the same computer as your browser. Use only the output of your own T3 instance and treat it like a password.
 6. Select a project. In a new conversation, expand the model name to check or change the provider and model. Tea for Three suggests values from project defaults or recent threads. If the model field is empty, enter the model ID configured in T3.
 
 ## Accounts

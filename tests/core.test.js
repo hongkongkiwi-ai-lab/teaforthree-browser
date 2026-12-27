@@ -27,6 +27,37 @@ test("pairing is restricted to exact loopback addresses", () => {
   }
   assert.throws(() => parsePair("http://localhost/pair?token=secret"));
 });
+test("private pairing links always resolve to loopback on the original port", () => {
+  for (const host of [
+    "192.168.1.42",
+    "10.0.0.5",
+    "172.16.0.2",
+    "172.31.0.1",
+  ]) {
+    const raw = `http://${host}:3773/pair#token=fixture`;
+    const app = "t3code://pair?pairingUrl=" + encodeURIComponent(raw);
+    for (const input of [
+      raw,
+      app,
+      `Pairing URL: ${raw}\nApp link: ${app}\nToken: fixture`,
+    ]) {
+      assert.deepEqual(parsePair(input), {
+        origin: "http://127.0.0.1:3773",
+        token: "fixture",
+      });
+      assert.equal(validatePairInput(input).origin, "http://127.0.0.1:3773");
+    }
+  }
+  for (const raw of [
+    "http://172.32.0.1/pair#token=fixture",
+    "http://192.168.1.1.example.org/pair#token=fixture",
+    "http://user@192.168.1.1/pair#token=fixture",
+    "https://10.0.0.5/pair#token=fixture",
+    "http://10.0.0.5/pair",
+    "http://10.0.0.5/other#token=fixture",
+  ])
+    assert.throws(() => parsePair(raw));
+});
 test("new threads are supervised. Messages cannot queue silently", () => {
   const t = createThread(
     "id",
