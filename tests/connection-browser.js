@@ -139,13 +139,27 @@ try {
   assert.equal(await panel.textContent("#connBadge"), "Not connected");
 
   assert.equal(await panel.isVisible("#error"), false);
-  // 4. Successful pairing -> Connected
-  await panel.fill("#link", base + "/pair#token=pair1");
-  await panel.click("#connect button");
+  // Pasting t3 pair output connects automatically, exclusively over loopback.
+  const lan = base.replace("127.0.0.1", "192.168.1.42") + "/pair#token=pair1";
+  const app = "t3code://pair?pairingUrl=" + encodeURIComponent(lan);
+  const destinations = [];
+  panel.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.protocol === "http:") destinations.push(url.origin);
+  });
+  await panel.locator("#link").evaluate((el, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, cancelable: true }),
+    );
+  }, `Pairing URL: ${lan}\nApp link: ${app}\nToken: pair1`);
   await panel.waitForSelector("main:not([hidden])");
   await panel.waitForFunction(
     () => document.querySelector("#connBadge")?.textContent === "Connected",
   );
+  assert.equal(pairCount, 1);
+  assert.deepEqual([...new Set(destinations)], [base]);
   assert.equal(await panel.getAttribute("#connBadge", "data-tone"), "ok");
   assert.equal(await panel.isVisible("#connBanner"), false);
 
