@@ -1,6 +1,12 @@
-<img src="docs/cup.svg" width="64" alt="">
+![Chromium  /  T3 Code · Tab comparison](.github/readme.svg)
 
 # Tea for Three
+
+**Compare open tabs and ask questions about a page from a Chromium side panel connected to T3 Code.**
+
+[Install](#install-with-extainium) · [Pair on macOS](#install-unpacked-and-pair-on-macos) · [First task](#start-with-an-everyday-task) · [Privacy](#boundaries-and-troubleshooting)
+
+Try opening two product pages and asking Tea to compare their prices, shipping terms and return windows. Select only the tabs you want to share and review the proposed task before it runs.
 
 **Unofficial. This independent extension is compatible with T3 Code. It is not affiliated with, maintained by or endorsed by T3 Tools, Inc.**
 
