@@ -59,7 +59,6 @@ const server = createServer((req, res) => {
       threads: thread ? [thread] : [],
     });
   if (req.url.endsWith("/bounded") && failHistory) {
-    failHistory = false;
     res.writeHead(503);
     res.end();
     return;
@@ -366,12 +365,17 @@ try {
   await panel.click("#more");
   await panel.click("#refresh");
   await panel.waitForSelector("#stop");
+  // Keep the outage active until even a throttled background panel sees it.
   failHistory = true;
+  await panel.waitForSelector("#connBanner");
+  assert.equal(await panel.isVisible("#send"), false);
   await panel.waitForFunction(() =>
     document.querySelector("#status").textContent.includes("Retrying"),
   );
   runs.at(-1).status = "completed";
+  failHistory = false;
   await panel.waitForSelector("#send");
+  assert.equal(await panel.isVisible("#connBanner"), false);
   console.log("Pass: transient history failure recovers the active run.");
   runs.at(-1).status = "running";
   await panel.click("#more");
