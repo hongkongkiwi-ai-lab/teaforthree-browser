@@ -3,6 +3,7 @@ export async function guidedChecks(panel, page) {
   const click = (name) =>
     panel.getByRole("button", { name, exact: true }).click();
   const tools = async (name) => {
+    await panel.click("#add");
     await click("Tools");
     await click(name);
   };
@@ -75,7 +76,7 @@ export async function guidedChecks(panel, page) {
   await tools("Record or replay");
   panel.once("dialog", (d) => d.accept());
   await click("Record clicks and field names");
-  await panel.waitForSelector("#tea-bar .live");
+  await panel.waitForSelector("#studioActivity");
   await page.fill("input:first-of-type", "Private example");
   await page.click("button");
   await click("● Recording");
@@ -103,6 +104,7 @@ export async function guidedChecks(panel, page) {
   assert.equal(await page.innerText("body > button"), "Save");
   await page.fill("input:first-of-type", "");
   await close();
+  await panel.click("#add");
   await click("Pick");
   await page.waitForSelector("html > div");
   await page.click("p");

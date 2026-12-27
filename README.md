@@ -34,15 +34,21 @@ Use **Job shortlist**, **Compare widget**, **Interactive plan**, **Timeline** or
 
 ### Compare options in chat
 
-Choose **Use → Compare widget**, then ask a question such as “Compare these plans by monthly cost and storage.” Select a metric, change the sort order or select an option to see its trade-offs and source. **View table** shows all rows. **Add to draft** appends the suggested question and switches to T3 chat for review. Nothing sends until you send it.
+Choose **Auto → Compare widget** in the message box, then ask a question such as “Compare these plans by monthly cost and storage.” Select a metric, change the sort order or select an option to see its trade-offs and source. **View table** shows all rows. **Add to draft** appends the suggested question and switches to T3 chat for review. Nothing sends until you send it.
 
 Tea recognizes up to eight compatible Markdown tables in a completed reply, including past replies. Use outer pipes, a header, a dashed separator, 2–20 rows and 2–8 columns. The first column names the options. Consistent nonnegative numeric columns become bar charts. Unknown or mixed units stay as text. HTTPS links are model-provided and may be inaccurate. Copy, read aloud and exports retain the original answer.
 
 Without attachments, Compare widget also asks the T3 agent to create an interactive HTML view if its rendering tools are available. For shared choices and cross-device snapshots see [Workspace](docs/workspace.md). Page extracts and images request a table only. Tea never runs agent-generated HTML. A reply without a compatible table stays as regular text.
 
+## Find your way around
+
+- **+** opens screenshots, saved prompts, connected apps, page tools and browser tasks. **Tab** attaches a page or selection for review.
+- **Auto** recognizes quick tasks and sends other requests to T3. Select it to change the reply format or send everything to T3 chat.
+- **…** opens conversation search, refresh, Workspace, schedules and account settings. Click the connection badge to go directly to account settings.
+
 ## Start with an everyday task
 
-Open the teacup and type a request or choose a task. Quick searches and the Gmail action work without connecting T3. The input recognizes a limited set of English requests. Use the named buttons if your phrasing is unfamiliar.
+Open the teacup, pair with T3 Code and select a project. Type a request or choose a task. Open **More ideas** for searches, shopping, trips and Gmail. The input recognizes a limited set of English requests. Use the named buttons if your phrasing is unfamiliar.
 
 - **“Find design jobs in London.”** Check the role and location, then choose **Search LinkedIn**. Sign in on the site yourself if needed. With T3 connected, click the teacup on the results page and choose **Review results**. Edit the visible text before asking for a shortlist. You decide whether to apply.
 - **“Can you mark this email as important?”** Open one conversation in Gmail on the web, then click the teacup on that tab. Check the subject before you confirm. Tea looks for an English importance control and checks its state afterward. It never substitutes a star, sends a reply or shares the message body with T3. If Gmail hides the marker or the layout differs, use Gmail’s own controls.
@@ -57,13 +63,13 @@ Open a source below a response to see when Tea captured it. With the original pa
 
 ## Talk to Tea and use connected apps
 
-After pairing, select **Voice → Start recording**. Allow the microphone when prompted. Choose **Finish recording**, correct the transcript, then **Insert in draft**. You still choose when to send. Hold **Alt+Shift+V** (Option+Shift+V on Mac) with the panel focused to record until release. Cancel, close or hide the panel to stop recording. A recording lasts up to two minutes. On compatible T3 servers, microphone audio streams to the paired server and provisional words can change as you speak. Some models return text only when you finish. Tea tries one reconnect during recording and can transcribe the whole recording on the same server after a dropped connection. Cancel discards provisional words. If transcription fails after a preview, check the incomplete text before using it.
+After pairing, select the microphone and choose **Start recording**. Allow the microphone when prompted. Choose **Finish recording**, correct the transcript, then **Insert in draft**. You still choose when to send. Hold **Alt+Shift+V** (Option+Shift+V on Mac) with the panel focused to record until release. Cancel, close or hide the panel to stop recording. A recording lasts up to two minutes. On compatible T3 servers, microphone audio streams to the paired server and provisional words can change as you speak. Some models return text only when you finish. Tea tries one reconnect during recording and can transcribe the whole recording on the same server after a dropped connection. Cancel discards provisional words. If transcription fails after a preview, check the incomplete text before using it.
 
 **Audio files and voice settings** accepts browser-decodable recordings up to 50 MB and ten minutes. File selection starts local transcription. You can save the transcript as text or prepare a summary request. Audio is processed by the paired local T3 server. Tea keeps no recording history. Set up a local speech model under T3 Settings → Voice. Language support, detection and translation depend on that model. Sending text to chat shares it with T3 and its provider.
 
 Choose **Read aloud** below a reply or read a page selection from voice settings. Playback tries local T3 Kokoro and falls back to an installed local system voice if available. You can adjust speed, pause, skip phrases or stop. **Read the next reply** is opt-in for one sent message while the panel stays visible and focused.
 
-Use **T3 chat & tools** to send typed or dictated requests directly to the selected T3 thread, even when a browser shortcut matches. For example, ask “Check my calendar for free time tomorrow and draft an email offering two slots. Wait for me before sending.” Choose **Apps** or **What apps can I use?** for a searchable list of T3’s MCP servers and skills. **Enabled** describes tool access. **Signed in** reports the gateway’s account status. Unknown status means Tea could not verify it. **Use in draft** prepares a request. Check the destination before sending, especially when browser and T3 accounts differ. Configure apps and review approval requests in T3. Access depends on the thread, provider and permissions. Leave page extracts off when requesting tool use because ordinary extracts ask the agent to answer from those sources only.
+Use **T3 chat & tools** to send typed or dictated requests directly to the selected T3 thread, even when a browser shortcut matches. For example, ask “Check my calendar for free time tomorrow and draft an email offering two slots. Wait for me before sending.” Choose **+ → Connected apps** or **More ideas → What apps can I use?** for a searchable list of T3’s MCP servers and skills. **Enabled** describes tool access. **Signed in** reports the gateway’s account status. Unknown status means Tea could not verify it. **Use in draft** prepares a request. Check the destination before sending, especially when browser and T3 accounts differ. Configure apps and review approval requests in T3. Access depends on the thread, provider and permissions. Leave page extracts off when requesting tool use because ordinary extracts ask the agent to answer from those sources only.
 
 ## Install with Extainium
 
@@ -86,11 +92,11 @@ t3 pair --scope orchestration:read --scope orchestration:operate --label TeaForT
 ```
 
 5. Optionally check **Remember this browser** first. Paste the full **Pairing URL** or the output of the pairing command into the field. Pasting connects immediately. Use only the output of your own T3 instance and treat it like a password.
-6. Select a project and check the provider and model. Tea for Three suggests values from project defaults or recent threads. If the model field is empty, enter the model ID configured in T3.
+6. Select a project. In a new conversation, expand the model name to check or change the provider and model. Tea for Three suggests values from project defaults or recent threads. If the model field is empty, enter the model ID configured in T3.
 
 ## Accounts
 
-One connection opens straight into your project. For another connection, open **Settings → Add account**, give it a name such as Work, and paste a fresh pairing link from that T3 environment. A switcher appears above the project list when you have more than one account. Settings lets you rename, remember or disconnect the selected account. Switching clears unsent context after confirmation and leaves any running T3 work on its original server.
+One connection opens straight into your project. For another connection, open **Account settings → Add account**, give it a name such as Work, and paste a fresh pairing link from that T3 environment. A switcher appears above the project list when you have more than one account. Settings lets you rename, remember or disconnect the selected account. If T3 is offline, try **Retry** after restarting it. Choose **Reconnect** to pair again without deleting the account. Switching clears unsent context after confirmation and leaves any running T3 work on its original server.
 
 An account here is a separately paired local T3 session. You can use different local server ports. Pairing twice with one environment does not create separate T3 identities or change provider subscriptions. Both connections see whatever their server grants. Remote cloud sign-in is not supported.
 
@@ -98,11 +104,11 @@ The default session ends on browser restart, extension reload or expiry. Remembe
 
 ## Try it
 
-- **Ask about text.** Select a passage and right-click **Tea for Three** and choose **Ask Tea**, **Explain**, **Translate**, **Rewrite**, **Draft reply** or **Read aloud**, or click **＋ Tab** to capture a selection or visible page text. Try “Explain the main claim and quote its supporting evidence.” Review the attachment before sending. Enter sends and Shift+Enter adds a line.
-- **Compare pages.** Click the toolbar icon on each additional tab to grant access, then **＋ Tab**. Attach up to five tabs. Ask “Compare these options, cite each source and mark missing prices.” Page captures apply to one message. Previous messages remain in the T3 thread.
+- **Ask about text.** Select a passage and right-click **Tea for Three** and choose **Ask Tea**, **Explain**, **Translate**, **Rewrite**, **Draft reply** or **Read aloud**, or click **Tab** to capture a selection or visible page text. Try “Explain the main claim and quote its supporting evidence.” Review the attachment before sending. Enter sends and Shift+Enter adds a line.
+- **Compare pages.** Click the toolbar icon on each additional tab to grant access, then **Tab**. Attach up to five tabs. Ask “Compare these options, cite each source and mark missing prices.” Page captures apply to one message. Previous messages remain in the T3 thread.
 - **Point out a bug.** Use the image button to capture the visible tab or choose an image. Drag to crop and review it. Describe what you expected. For project work, follow up in the thread using **Open in T3**.
-- **Review a browser step.** Turn on **Controls** before attaching a page with no selection. Ask “Highlight the export button.” A supported proposal offers **Review** and then **Apply**. Return to the original tab first. Reattach after navigation or changes. Clicks can submit forms and typing can autosave.
-- **Resume work.** Use the conversation dropdown or start a new thread with **＋**. Save reusable prompts with **/**. Use **Stop** to request a T3 run interruption. Respond to provider approvals and questions in T3.
+- **Review a browser step.** Turn on **+ → Include tab controls** before attaching a page with no selection. Ask “Highlight the export button.” A supported proposal offers **Review** and then **Apply**. Return to the original tab first. Reattach after navigation or changes. Clicks can submit forms and typing can autosave.
+- **Resume work.** Use the conversation dropdown or choose **New conversation** in the header. Use **+ → Saved prompts** to save prompts and type **/** to insert one. Use **Stop** to request a T3 run interruption. Respond to provider approvals and questions in T3.
 
 ## New in 0.6.0
 
@@ -118,7 +124,7 @@ Mask private regions in screenshots and demo frames before saving or attaching. 
 
 ## Browser tools in 0.6.0
 
-Click the teacup on a web page. The domain in the sidebar opens the full-page reader. **Pick** inspects the next element you click. **Tools** opens the remaining controls.
+Click the teacup on a web page. Open **+** and choose the domain to review the full page. **Pick** inspects the next element you click. **Tools** opens the remaining controls.
 
 - **Read and compare** extracts up to 200,000 characters from the loaded page or article. Choose a section, redact the text, then attach it. Save a local baseline to compare added and removed lines. Reordering and repeated lines are ignored. **Tables** exports HTML tables as CSV and turns up to 40 labeled numeric rows into an offline HTML chart.
 - **Choose tabs** lets you attach up to five tabs, group tabs, review duplicates or open a background tab in your current Chrome profile. Duplicate URLs can contain different unsaved drafts. Reopening only restores the URL.
@@ -133,7 +139,7 @@ Click the teacup on a web page. The domain in the sidebar opens the full-page re
 
 - Type **@** after attaching tabs. Filter by title or site, use the arrow keys, then press Enter or Tab to insert a numbered reference. Escape dismisses suggestions. Reattaching the same tab replaces its extract in place. Removing a source can renumber bracketed references after confirmation.
 - Open **Attached sources** on a previous message or select a source below its answer. These are snapshots from that turn, including after the tab closes. T3 must still return the original message. A snapshot cannot authorize another action.
-- Write a reusable prompt, click **/** and give it a unique name. Type **/name** to insert it at the cursor. Old saved prompts receive numbered names. **Investigate a bug** starts a report with expected behavior, observed behavior and reproduction steps.
+- Write a reusable prompt, click **+ → Saved prompts** and give it a unique name. Type **/name** to insert it at the cursor. Old saved prompts receive numbered names. **Investigate a bug** starts a report with expected behavior, observed behavior and reproduction steps.
 - With the panel visible, **Alt+Shift+X** (Option+Shift+X on Mac) opens the stop confirmation for the current run. If the shortcut is unavailable, set it in Chrome’s extension shortcuts. Tea checks the run again before interrupting. Wait for the final T3 status.
 - After Apply, Tea checks the field value or reports a change in the clicked control or URL. A change alone cannot confirm a submission. Verify the result on the page, particularly after navigation.
 
@@ -143,7 +149,7 @@ Live Voice mode is disabled and hidden by default. Open **Voice → Audio files 
 
 ### Schedule a T3 task
 
-Write a text-only draft and choose **Schedules**. Review the account, project, provider, model and prompt. Choose a future local time, optionally repeat daily and click **Schedule prompt**. The draft stays in place. Each occurrence starts a fresh approval-required conversation. The agent can use tools, spend provider credits and wait for approval. Tea does not automatically attach tabs, capture screenshots or apply browser actions. The new Chrome permission is `alarms`.
+Write a text-only draft and choose **… → Schedules**. Review the account, project, provider, model and prompt. Choose a future local time, optionally repeat daily and click **Schedule prompt**. The draft stays in place. Each occurrence starts a fresh approval-required conversation. The agent can use tools, spend provider credits and wait for approval. Tea does not automatically attach tabs, capture screenshots or apply browser actions. The new Chrome permission is `alarms`.
 
 Schedules follow the connection’s storage lifetime. Remembered schedules store the prompt locally. Session schedules end with the browser session. Chrome can delay alarms while asleep or closed. When Chrome resumes, Tea attempts one missed occurrence. T3 must be reachable with a valid connection. A failed delivery or unresolved previous run pauses repetition. Check the latest thread before scheduling again.
 

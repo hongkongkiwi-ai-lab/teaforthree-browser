@@ -69,6 +69,8 @@ export function mount(bridge) {
     notice = el("div"),
     heading = el("h2");
   dialog.id = "studio";
+  heading.id = "studioTitle";
+  dialog.setAttribute("aria-labelledby", heading.id);
   notice.id = "notice";
   notice.setAttribute("role", "status");
   dialog.append(
@@ -1966,22 +1968,24 @@ export function mount(bridge) {
   const current = btn("Current tab", () => read(false), "domain"),
     open = btn("Tools", tools),
     quick = btn("Pick", inspect);
-  const bar = row(current, quick, open);
-  bar.id = "tea-bar";
-  $("mode").after(bar);
+  const currentLabel = current.firstChild;
+  $("tea-bar").append(
+    bridge.withIcon("book-open-text", current),
+    bridge.withIcon("mouse-pointer-2", quick),
+    bridge.withIcon("wrench", open),
+  );
+  quick.title = "Pick an element on the current page";
+  const activityButton = $("studioActivity");
+  activityButton.onclick = () => open.click();
   async function sync() {
     const t = await active();
     tab = t;
-    current.textContent =
+    currentLabel.textContent =
       t?.url && /^https?:/.test(t.url) ? check(t).hostname : "Grant tab access";
     current.title =
       "Review full page · " + (t?.title || "Use the toolbar icon");
-    open.textContent = recording
-      ? "● Recording"
-      : task
-        ? "● Workflow"
-        : "Tools";
-    open.classList.toggle("live", !!(recording || task));
+    activityButton.hidden = !recording && !task;
+    activityButton.textContent = recording ? "● Recording" : "● Workflow";
   }
   function tools() {
     if (bridge.busy() && !recording && !task)

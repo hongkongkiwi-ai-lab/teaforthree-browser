@@ -122,25 +122,32 @@ export function mountTasks(bridge) {
   const extra = extraTools(ui);
   const launcher = button("Tasks", home);
   launcher.id = "taskLauncher";
-  $("tea-bar").append(launcher);
+  const launcherLabel = launcher.firstChild;
+  $("tea-bar").append(bridge.withIcon("list-checks", launcher));
+  const activity = $("taskActivity");
+  activity.onclick = () => launcher.click();
   const peek = button("Page ideas", async () => {
     const t = await active();
     await extra.ideas(t);
   });
   peek.id = "pageIdeas";
-  $("suggestions").prepend(peek);
+  const peekLabel = peek.firstChild;
+  bridge.starter("lightbulb", peek);
   const update = async () => {
     const t = await active().catch(() => null);
-    peek.textContent = siteRecipe(t?.url)?.title || "Page ideas";
+    peekLabel.textContent = siteRecipe(t?.url)?.title || "Page ideas";
     if (!account()) {
-      launcher.textContent = "Tasks";
+      launcherLabel.textContent = "Tasks";
+      activity.hidden = true;
       return;
     }
     const tasks = await list();
     const n = tasks.filter(
       (j) => !["done", "stopped", "expired"].includes(j.status),
     ).length;
-    launcher.textContent = n ? "Tasks · " + n : "Tasks";
+    launcherLabel.textContent = n ? "Tasks · " + n : "Tasks";
+    activity.hidden = !n;
+    activity.textContent = launcherLabel.textContent;
     if (!dialog.open) return;
     if (route === "Browser tasks") await home();
     else if (route === "Task progress" && shown) {

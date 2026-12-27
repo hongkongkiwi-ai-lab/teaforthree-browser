@@ -15,6 +15,8 @@ export async function roundtrip(mint) {
     await panel.fill("#link", url);
     await panel.click("#connect button");
     await panel.waitForSelector("#empty");
+    if (!(await panel.isVisible("#provider")))
+      await panel.click("#model summary");
     await panel.fill("#provider", "codex");
     await panel.fill("#slug", "gpt-5.4");
     await panel.setInputFiles("#file", "extension/icon128.png");
@@ -95,6 +97,7 @@ export async function roundtrip(mint) {
     assert.match(await panel.innerText("#detail"), /Archived extract/);
     await panel.click("#cancel");
     const original = await panel.inputValue("#thread");
+    await panel.locator(".reply-actions summary").last().click();
     await panel.locator(".assistant button:text-is('Branch')").last().click();
     await panel.getByText(/Include archived evidence/).click();
     const evidence = panel.locator("#detail input[type=checkbox]");
@@ -115,6 +118,7 @@ export async function roundtrip(mint) {
       "Pass: archived image reference and read-only page excerpt in supervised branch.",
     );
     await panel.fill("#ask", "Synthetic scheduled prompt");
+    await panel.click("#more");
     await panel.click("#schedule");
     await panel.click("#ok");
     await panel.waitForFunction(() =>
@@ -142,9 +146,11 @@ export async function roundtrip(mint) {
       if (status === "Submitted to T3") break;
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
+    await panel.click("#more");
     await panel.click("#schedule");
     assert.match(await panel.innerText(".job"), /Submitted to T3/);
     await panel.click("#cancel");
+    await panel.click("#more");
     await panel.click("#refresh");
     await panel.waitForFunction(() =>
       Array.from(document.querySelector("#thread").options).some((o) =>
@@ -192,6 +198,7 @@ export async function roundtrip(mint) {
     console.log(
       "Pass: restored shortlist and draft sent back to original T3 thread.",
     );
+    await panel.locator(".reply-actions summary").last().click();
     await panel.locator(".assistant button:text-is('Branch')").last().click();
     const branch = panel.getByLabel("New conversation draft");
     assert.match(await branch.inputValue(), /Compare plans/);
@@ -203,6 +210,7 @@ export async function roundtrip(mint) {
         document.querySelector("#ask").value.includes("Received shortlist"),
       scheduled,
     );
+    await panel.click("#more");
     await panel.click("#library");
     await panel
       .locator(".work-row button")
@@ -217,6 +225,7 @@ export async function roundtrip(mint) {
       "Pass: supervised branch inherits available text and links to the original.",
     );
     await panel.waitForSelector("#send");
+    await panel.click("#more");
     await panel.click("#workspace");
     const desk = panel.locator("#workspacePanel");
     await desk
@@ -264,6 +273,8 @@ export async function roundtrip(mint) {
       await tab.goto("http://127.0.0.1:" + fixture.address().port + "/");
       await tab.bringToFront();
       await panel.selectOption("#thread", "");
+      if (!(await panel.isVisible("#provider")))
+        await panel.click("#model summary");
       await panel.fill("#provider", "codex");
       await panel.fill("#slug", "gpt-5.4");
       await panel.fill("#ask", "@browser Review the report");

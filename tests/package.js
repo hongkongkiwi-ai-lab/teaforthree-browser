@@ -22,6 +22,8 @@ execFileSync(
     "widgets.css",
     "panel.css",
     "brew.svg",
+    "icons.svg",
+    "lucide-LICENSE.md",
     "LICENSE",
     "panel.js",
     "assistant.js",

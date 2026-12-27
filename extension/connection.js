@@ -46,7 +46,7 @@ export function classifyConnectionError(err) {
       state: CONNECTION_STATES.NO_PROJECTS,
       title: "No projects in T3 Code yet",
       detail:
-        "Open or create a project in T3 Code, then click Refresh to start chatting.",
+        "Open or create a project in T3 Code, then click Retry to start chatting.",
       canRetry: true,
       canRepair: false,
     };

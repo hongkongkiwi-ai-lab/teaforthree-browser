@@ -99,6 +99,7 @@ try {
   const mail = await ctx.newPage();
   await mail.goto("https://mail.google.com/mail/u/0/#inbox/abc");
   await mail.bringToFront();
+  await panel.click("#moreTasks summary");
   const mark = panel
     .locator("#suggestions")
     .getByText("Mark this email as important");

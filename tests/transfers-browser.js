@@ -77,6 +77,7 @@ try {
   const click = (name) =>
     panel.getByRole("button", { name, exact: true }).click();
   const tools = async (name) => {
+    await panel.click("#add");
     await click("Tools");
     await click(name);
   };
@@ -85,6 +86,7 @@ try {
       .locator("#studio")
       .getByRole("button", { name: "Close", exact: true })
       .click();
+  await panel.click("#add");
   await click("Pick");
   await page.waitForSelector("html > div");
   await page.click("p");

@@ -55,6 +55,7 @@ try {
   );
   await panel.click("#connect button");
   await panel.waitForSelector("#empty");
+  await panel.click("#moreTasks summary");
   await panel
     .locator("#suggestions")
     .getByText("Find jobs on LinkedIn")

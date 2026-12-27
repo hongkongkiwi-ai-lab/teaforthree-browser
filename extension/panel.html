@@ -12,52 +12,123 @@
       <div class="brand">
         <img src="icon48.png" width="29" height="29" alt="" />
         Tea for Three
-        <button
-          id="connBadge"
-          type="button"
-          class="conn-badge"
-          data-tone="idle"
-          title="Connect to a local T3 Code server to chat and run workflows."
+      </div>
+      <button
+        id="connBadge"
+        type="button"
+        class="conn-badge"
+        data-tone="idle"
+        title="Connect to a local T3 Code server to chat and run workflows."
+      >
+        Not connected
+      </button>
+      <button
+        id="new"
+        class="icon"
+        title="New conversation"
+        aria-label="New conversation"
+        hidden
+      >
+        <svg class="glyph" aria-hidden="true">
+          <use href="icons.svg#square-pen"></use>
+        </svg>
+      </button>
+      <button
+        id="more"
+        class="icon"
+        popovertarget="panelMenu"
+        title="More options"
+        aria-label="More options"
+        hidden
+      >
+        <svg class="glyph" aria-hidden="true">
+          <use href="icons.svg#ellipsis"></use>
+        </svg>
+      </button>
+      <div
+        popover
+        id="panelMenu"
+        class="popover"
+        role="group"
+        aria-label="More options"
+      >
+        <button id="library" title="Search and commands (⌘/Ctrl K)">
+          <svg class="glyph" aria-hidden="true">
+            <use href="icons.svg#search"></use>
+          </svg>
+          Search and commands
+        </button>
+        <button id="findChat" hidden>
+          <svg class="glyph" aria-hidden="true">
+            <use href="icons.svg#text-search"></use>
+          </svg>
+          Find in conversation
+        </button>
+        <a id="open" target="_blank" rel="noreferrer" hidden
+          ><svg class="glyph" aria-hidden="true">
+            <use href="icons.svg#external-link"></use>
+          </svg>
+          Open in T3</a
         >
-          Not connected
+        <button id="refresh">
+          <svg class="glyph" aria-hidden="true">
+            <use href="icons.svg#refresh-cw"></use>
+          </svg>
+          Refresh projects and threads
+        </button>
+        <hr />
+        <button id="workspace">
+          <svg class="glyph" aria-hidden="true">
+            <use href="icons.svg#panels-top-left"></use></svg
+          ><span>Workspace</span>
+        </button>
+        <button id="schedule">
+          <svg class="glyph" aria-hidden="true">
+            <use href="icons.svg#clock-3"></use>
+          </svg>
+          Schedules
+        </button>
+        <button id="settings" hidden>
+          <svg class="glyph" aria-hidden="true">
+            <use href="icons.svg#settings-2"></use>
+          </svg>
+          Account settings
         </button>
       </div>
-      <button id="new" class="icon" title="New conversation" hidden>＋</button
-      ><button id="settings" class="icon" title="Connection settings" hidden>
-        ⚙
-      </button>
     </header>
-    <section id="setup">
+    <section id="setup" aria-labelledby="setupTitle">
       <div class="setup-card">
         <div class="setup-hero">
           <img class="brew" src="brew.svg" alt="" />
-          <div>
-            <div class="kicker">LOCAL T3 CONNECTION</div>
-            <h1 id="setupTitle">Connect to T3 Code</h1>
+          <h1 id="setupTitle">Connect to T3 Code</h1>
+          <p class="setup-sub">Use the T3 Code server on this computer.</p>
+        </div>
+        <div id="setupNotice" class="setup-notice" hidden role="status"></div>
+        <div class="setup-step">
+          <h2><span>1</span> Run in Terminal</h2>
+          <p>Keep T3 Code open.</p>
+          <div class="command-box">
+            <!-- prettier-ignore -->
+            <code id="command">t3 pair <span>--scope</span> orchestration:read <span>--scope</span> orchestration:operate <span>--label</span> TeaForThree</code>
+            <button
+              id="copy"
+              type="button"
+              aria-live="polite"
+              title="Copy pairing command"
+            >
+              Copy
+            </button>
           </div>
         </div>
-        <p class="setup-sub">
-          An independent sidebar for T3 Code (unofficial). Connects directly on
-          this computer — your token stays local.
-        </p>
-        <div id="setupNotice" class="setup-notice" hidden role="status"></div>
-        <ol class="setup-steps">
-          <li>
-            <div class="step-head">
-              <span>Run this in Terminal while T3 Code is running:</span>
-              <button id="copy" type="button">Copy</button>
-            </div>
-            <!-- prettier-ignore -->
-            <code id="command"
-              >t3 pair --scope orchestration:read --scope orchestration:operate --label TeaForThree</code
-            >
-          </li>
-          <li>
-            Paste the <b>Pairing URL</b> or full Terminal output below to
-            connect automatically. Keep it private.
-          </li>
-        </ol>
         <form id="connect">
+          <div class="setup-step">
+            <h2>
+              <span>2</span> <label for="link">Paste your pairing URL</label>
+            </h2>
+            <p id="pairHelp">
+              Paste the link or Terminal output to connect automatically.
+            </p>
+          </div>
           <input
             id="nickname"
             hidden
@@ -65,9 +136,18 @@
             aria-label="Account name"
             maxlength="40"
           />
+          <label class="remember"
+            ><input
+              type="checkbox"
+              id="remember"
+              aria-describedby="tokenInfo"
+            />
+            Remember this browser</label
+          >
           <input
             id="link"
             aria-label="Pairing URL"
+            aria-describedby="pairHelp linkHint"
             autocomplete="off"
             spellcheck="false"
             type="password"
@@ -75,15 +155,11 @@
             required
           />
           <div id="linkHint" class="link-hint" role="status" hidden></div>
-          <label class="remember"
-            ><input type="checkbox" id="remember" /> Remember this browser</label
-          >
           <button class="primary">Connect to T3</button>
         </form>
-        <p class="muted">
-          Grants access to read and operate T3 threads. Remembering saves an
-          access token in this browser profile until expiry or disconnect.
-          Otherwise it lasts only for this browser session.
+        <p class="muted" id="tokenInfo">
+          Tea can read and operate T3 threads. Your token stays in this browser
+          for this session only.
         </p>
         <details class="setup-help">
           <summary>Need help connecting?</summary>
@@ -98,123 +174,175 @@
               servers on this computer are accepted.
             </li>
           </ul>
+          <p>Tea for Three is an independent, unofficial T3 Code sidebar.</p>
         </details>
         <button id="back" hidden>Back to account</button>
       </div>
     </section>
     <div id="guide" hidden role="status"></div>
     <main hidden>
+      <select id="accounts" aria-label="T3 account" hidden></select>
       <section
         id="connBanner"
         class="conn-banner"
         hidden
         role="alert"
       ></section>
-      <select id="accounts" aria-label="T3 account" hidden></select>
-      <div class="toolbar">
-        <select aria-label="Project" id="project"></select
-        ><button
-          id="library"
-          title="Search and commands (⌘/Ctrl K)"
-          aria-label="Search and commands"
-        >
-          ⌕</button
-        ><button id="workspace">Workspace</button
-        ><button id="refresh" title="Refresh projects and threads">↻</button>
-      </div>
-      <div class="toolbar">
-        <select aria-label="Conversation" id="thread"></select
-        ><button id="findChat" title="Find in conversation" hidden>Find</button
-        ><a id="open" target="_blank" rel="noreferrer" hidden>Open in T3 ↗</a>
-      </div>
-      <div id="model" class="toolbar">
-        <input
-          aria-label="Provider instance"
-          id="provider"
-          placeholder="Provider"
-          list="providers"
-        /><datalist id="providers"></datalist
-        ><input
-          id="slug"
-          aria-label="Model"
-          list="models"
-          placeholder="Model ID"
-        /><datalist id="models"></datalist>
-      </div>
-      <div id="chatSearch" class="toolbar" hidden>
-        <input
-          type="search"
-          id="queryChat"
-          aria-label="Find in conversation"
-          placeholder="Find in chat"
-        /><small role="status" id="matchCount"></small
-        ><button id="prevChat" aria-label="Previous match">↑</button
-        ><button id="nextChat" aria-label="Next match">↓</button
-        ><button id="closeSearch" aria-label="Close search">×</button>
-      </div>
-      <div id="mode"></div>
-      <div id="scroll">
-        <div id="empty">
-          <img class="brew" src="brew.svg" alt="" />
-          <div class="kicker">NEW CONVERSATION</div>
-          <h1>What can I help with?</h1>
-          <p>Ask in your own words, or try one of these tasks.</p>
-          <div id="suggestions"></div>
+      <div id="conversation" hidden>
+        <div class="toolbar context-row">
+          <div class="picker">
+            <svg class="glyph" aria-hidden="true">
+              <use href="icons.svg#folder"></use></svg
+            ><select aria-label="Project" id="project"></select>
+          </div>
+          <div class="picker">
+            <select aria-label="Conversation" id="thread"></select>
+          </div>
         </div>
-        <div id="messages"></div>
-      </div>
-      <div id="status" role="status"></div>
-      <div id="sources"></div>
-      <div id="liveBar" hidden role="region" aria-label="Live voice">
-        <span id="liveDot" class="live-dot" aria-hidden="true"></span
-        ><span id="liveState">Listening…</span
-        ><meter
-          id="liveLevel"
-          aria-label="Live microphone level"
-          min="0"
-          max="1"
-          value="0"
-        ></meter
-        ><small id="liveTranscript"></small
-        ><button id="liveSkip" type="button" hidden>Skip</button
-        ><button id="liveMute" type="button">Mute</button
-        ><button id="liveEnd" type="button">End</button>
-      </div>
-      <div id="composer">
+        <div id="chatSearch" class="toolbar" hidden>
+          <input
+            type="search"
+            id="queryChat"
+            aria-label="Find in conversation"
+            placeholder="Find in chat"
+          /><small role="status" id="matchCount"></small
+          ><button id="prevChat" aria-label="Previous match">↑</button
+          ><button id="nextChat" aria-label="Next match">↓</button
+          ><button id="closeSearch" aria-label="Close search">×</button>
+        </div>
+
         <div
-          id="choices"
-          role="listbox"
-          aria-label="Insert into message"
-          hidden
-        ></div>
-        <textarea
-          id="ask"
-          rows="3"
-          aria-label="Message"
-          aria-controls="choices"
-          aria-autocomplete="list"
-          placeholder="Ask T3…  @ sources  / prompts"
-        ></textarea>
-        <div class="voice-row">
-          <button id="apps" type="button">Apps</button>
-          <button
-            id="voiceOpen"
-            title="Voice input and read aloud (Alt+Shift+V)"
-          >
-            Voice
-          </button>
-          <button
-            id="liveOpen"
-            type="button"
+          id="scroll"
+          tabindex="0"
+          aria-label="Conversation content"
+          role="region"
+        >
+          <div id="empty">
+            <img class="brew" src="brew.svg" alt="" />
+            <h1>How can I help?</h1>
+            <div id="suggestions">
+              <div id="starters"></div>
+              <details id="moreTasks">
+                <summary>
+                  More ideas
+                  <svg class="glyph" aria-hidden="true">
+                    <use href="icons.svg#chevron-down"></use>
+                  </svg>
+                </summary>
+                <div id="otherIdeas"></div>
+              </details>
+            </div>
+          </div>
+          <div id="messages"></div>
+          <div id="emptyThread" hidden>
+            No messages yet. Send a message to start this conversation.
+          </div>
+        </div>
+        <div id="status" role="status"></div>
+        <div id="activityBar">
+          <button id="studioActivity" hidden></button>
+          <button id="taskActivity" hidden></button>
+        </div>
+        <div id="sources"></div>
+        <div id="liveBar" hidden role="region" aria-label="Live voice">
+          <span id="liveDot" class="live-dot" aria-hidden="true"></span
+          ><span id="liveState">Listening…</span
+          ><meter
+            id="liveLevel"
+            aria-label="Live microphone level"
+            min="0"
+            max="1"
+            value="0"
+          ></meter
+          ><small id="liveTranscript"></small
+          ><button id="liveSkip" type="button" hidden>Skip</button
+          ><button id="liveMute" type="button">Mute</button
+          ><button id="liveEnd" type="button">End</button>
+        </div>
+        <div id="composer">
+          <div
+            id="choices"
+            role="listbox"
+            aria-label="Insert into message"
             hidden
-            title="Start hands-free Live voice conversation (Alt+Shift+L)"
-          >
-            Live
-          </button>
-          <label
-            >Use
-            <select id="route" aria-label="Where to send requests">
-              <option value="auto">Quick tasks or T3</option>
+          ></div>
+          <textarea
+            id="ask"
+            rows="2"
+            aria-label="Message"
+            aria-controls="choices"
+            aria-autocomplete="list"
+            placeholder="Ask T3 Code…"
+            title="Enter to send, Shift+Enter for a new line. Type / for prompts or @ for attached sources."
+          ></textarea>
+          <div class="tools">
+            <button
+              id="add"
+              class="icon"
+              title="Add context and tools"
+              aria-label="Add context and tools"
+              popovertarget="addMenu"
+            >
+              <svg class="glyph" aria-hidden="true">
+                <use href="icons.svg#plus"></use>
+              </svg>
+            </button>
+            <div
+              id="addMenu"
+              class="popover"
+              role="group"
+              aria-label="Add context and tools"
+              popover
+            >
+              <button id="photo">
+                <svg class="glyph" aria-hidden="true">
+                  <use href="icons.svg#image"></use>
+                </svg>
+                Screenshot or image
+              </button>
+              <input
+                type="file"
+                hidden
+                id="file"
+                accept="image/png,image/jpeg,image/webp"
+              />
+              <button id="prompts">
+                <svg class="glyph" aria-hidden="true">
+                  <use href="icons.svg#bookmark"></use>
+                </svg>
+                Saved prompts <kbd>/</kbd>
+              </button>
+              <button id="apps">
+                <svg class="glyph" aria-hidden="true">
+                  <use href="icons.svg#layout-grid"></use>
+                </svg>
+                Connected apps
+              </button>
+              <hr />
+              <div id="tea-bar"></div>
+              <hr />
+              <label
+                title="Include visible control labels when attaching a tab for reviewed actions"
+                ><input type="checkbox" id="actions" /> Include tab
+                controls</label
+              >
+            </div>
+            <button
+              id="attach"
+              title="Attach visible text or a selection for review"
+              aria-label="Attach tab"
+            >
+              <svg class="glyph" aria-hidden="true">
+                <use href="icons.svg#paperclip"></use>
+              </svg>
+              Tab
+            </button>
+            <select
+              id="route"
+              title="Auto opens recognized quick tasks and sends other requests to T3"
+              aria-label="Where to send requests"
+            >
+              <option value="auto">Auto</option>
               <option value="tabs">Choose tabs</option>
               <option value="widget">Compare widget</option>
               <option value="jobs">Job shortlist</option>
@@ -222,58 +350,74 @@
               <option value="cards">Flashcards</option>
               <option value="timeline">Timeline</option>
               <option value="chat">T3 chat &amp; tools</option>
-            </select></label
-          >
-        </div>
-        <div class="tools">
-          <button
-            id="attach"
-            title="Attach visible text or a selection. Grant access first with the toolbar icon."
-          >
-            ＋ Tab</button
-          ><button
-            id="photo"
-            title="Screenshot or image"
-            aria-label="Attach image"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              aria-hidden="true"
+            </select>
+            <button
+              id="voiceOpen"
+              class="icon"
+              title="Voice input and read aloud (Alt+Shift+V)"
+              aria-label="Voice"
             >
-              <rect x="3" y="4" width="18" height="16" rx="3" />
-              <circle cx="9" cy="10" r="2" />
-              <path d="m4 18 5-4 3 2 5-5 4 4" />
-            </svg></button
-          ><input
-            type="file"
-            hidden
-            id="file"
-            accept="image/png,image/jpeg,image/webp"
-          /><button id="prompts" title="Saved prompts">/</button
-          ><label><input type="checkbox" id="actions" /> Controls</label
-          ><button id="stop" hidden>Stop</button
-          ><button
-            id="send"
-            class="primary"
-            title="Send message"
-            aria-label="Send"
-          >
-            ↑
-          </button>
+              <svg class="glyph" aria-hidden="true">
+                <use href="icons.svg#mic"></use>
+              </svg>
+            </button>
+            <button
+              id="liveOpen"
+              type="button"
+              hidden
+              title="Start hands-free Live voice conversation (Alt+Shift+L)"
+            >
+              Live
+            </button>
+            <button id="stop" hidden>Stop</button>
+            <button
+              id="send"
+              class="primary"
+              title="Send message (Enter)"
+              aria-label="Send"
+            >
+              <svg class="glyph" aria-hidden="true">
+                <use href="icons.svg#arrow-up"></use>
+              </svg>
+            </button>
+          </div>
         </div>
+        <footer>
+          <details id="model" hidden>
+            <summary title="Change provider and model">
+              <svg class="glyph" aria-hidden="true">
+                <use href="icons.svg#sliders-horizontal"></use></svg
+              ><span id="modelName"></span
+              ><svg class="glyph" aria-hidden="true">
+                <use href="icons.svg#chevron-down"></use></svg
+              ><small>Approval required</small>
+            </summary>
+            <div class="toolbar">
+              <label
+                >Provider<input
+                  aria-label="Provider instance"
+                  id="provider"
+                  placeholder="Provider"
+                  list="providers"
+              /></label>
+              <datalist id="providers"></datalist>
+              <label
+                >Model<input
+                  id="slug"
+                  aria-label="Model"
+                  list="models"
+                  placeholder="Model ID"
+              /></label>
+              <datalist id="models"></datalist>
+            </div>
+          </details>
+          <div id="mode"></div>
+        </footer>
       </div>
-      <footer>
-        <button id="schedule">Schedules</button> · Page sharing requires review.
-      </footer>
     </main>
     <div id="error" role="alert" hidden></div>
-    <dialog>
-      <h2></h2>
+    <dialog aria-labelledby="dialogTitle">
+      <h2 id="dialogTitle" tabindex="-1"></h2>
       <div id="detail"></div>
       <div class="buttons">
         <button id="cancel">Cancel</button

@@ -45,6 +45,13 @@ function button(text, fn) {
   return b;
 }
 function error(e) {
+  // The recovery panel already explains these failures and offers the next step.
+  if (
+    e &&
+    !$("connBanner").hidden &&
+    classifyConnectionError(e)?.state === connState
+  )
+    return;
   $("error").textContent = e?.message || e || "";
   $("error").hidden = !e;
 }
@@ -64,6 +71,10 @@ function confirm(title, nodes, ok = "Continue") {
   dialog.querySelector("h2").textContent = title;
   $("detail").replaceChildren(...nodes);
   $("ok").textContent = ok;
+  $("ok").classList.toggle(
+    "danger",
+    ok === "Disconnect" || ok === "Disconnect…",
+  );
   $("ok").hidden = !ok;
   $("cancel").textContent = ok ? "Cancel" : "Close";
   return new Promise((resolve) => {
@@ -74,7 +85,12 @@ function confirm(title, nodes, ok = "Continue") {
     $("cancel").onclick = () => dialog.close("no");
     dialog.returnValue = "no";
     dialog.showModal();
-    $("cancel").focus();
+    dialog.scrollTop = 0;
+    const initialFocus =
+      dialog.scrollHeight > dialog.clientHeight
+        ? $("dialogTitle")
+        : $("cancel");
+    initialFocus.focus({ preventScroll: true });
   });
 }
 let session,
@@ -275,23 +291,64 @@ async function everyday(kind, text = "") {
     ...(connected ? [review] : []),
   );
 }
-for (const [name, kind] of [
-  ["Find jobs on LinkedIn", "jobs"],
-  ["Mark this email as important", "mail"],
-  ["Compare prices", "shop"],
-  ["Plan a trip", "travel"],
-  ["Search the web", "web"],
-]) {
-  $("suggestions").append(button(name, () => everyday(kind)));
+function withIcon(icon, action) {
+  const glyph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  glyph.setAttribute("class", "glyph");
+  glyph.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(glyph.namespaceURI, "use");
+  use.setAttribute("href", "icons.svg#" + icon);
+  glyph.append(use);
+  action.prepend(glyph);
+  return action;
 }
-$("suggestions").append(
+function starter(icon, action) {
+  $("starters").append(withIcon(icon, action));
+}
+$("moreTasks").ontoggle = () => {
+  if ($("moreTasks").open) $("moreTasks").scrollIntoView({ block: "nearest" });
+};
+function suggestion(icon, action) {
+  $("otherIdeas").append(withIcon(icon, action));
+}
+for (const menu of [$("panelMenu"), $("addMenu")]) {
+  menu.addEventListener(
+    "click",
+    (event) => {
+      if (event.target.closest("button, a") && menu.matches(":popover-open"))
+        menu.hidePopover();
+    },
+    true,
+  );
+}
+starter(
+  "book-open-text",
   button("Explain this page", async () => {
     if (!sources.length) await attach();
-    $("ask").value +=
-      "Explain this page in plain language. What do I need to do next?";
-    $("ask").focus();
+    addFollowUp(
+      "Explain this page in plain language. What do I need to do next?",
+    );
   }),
 );
+starter(
+  "files",
+  button("Compare open tabs", () =>
+    browserTasks.plan(
+      "Compare the selected tabs and summarize the key differences.",
+    ),
+  ),
+);
+for (const [name, kind, icon] of [
+  ["Search the web", "web", "globe"],
+  ["Compare prices", "shop", "tags"],
+  ["Find jobs on LinkedIn", "jobs", "briefcase-business"],
+  ["Plan a trip", "travel", "plane"],
+  ["Mark this email as important", "mail", "mail-check"],
+]) {
+  suggestion(
+    icon,
+    button(name, () => everyday(kind)),
+  );
+}
 $("copy").onclick = guard(async () => {
   await navigator.clipboard.writeText(
     $("command").textContent.trim().replace(/\s+/g, " "),
@@ -306,6 +363,7 @@ function updateLinkHint(raw) {
   const hint = $("linkHint");
   if (!hint) return;
   const check = validatePairInput(raw);
+  $("link").setAttribute("aria-invalid", String(!check.empty && !check.valid));
   if (check.empty) {
     hint.hidden = true;
     hint.textContent = "";
@@ -321,7 +379,7 @@ $("link").onpaste = (event) => {
   const text = event.clipboardData.getData("text/plain");
   if (!text) return;
   event.preventDefault();
-  updateLinkHint(text);
+  $("link").value = "";
   connect(text);
 };
 $("connect").onsubmit = (e) => {
@@ -435,7 +493,7 @@ async function dashboard() {
   await wait;
 }
 $("apps").onclick = guard(dashboard);
-$("suggestions").append(button("What apps can I use?", dashboard));
+suggestion("layout-grid", button("What apps can I use?", dashboard));
 let connState = CONNECTION_STATES.DISCONNECTED;
 let repairingAccount = null;
 function setSetupNotice(title, detail) {
@@ -452,6 +510,14 @@ function setSetupNotice(title, detail) {
   box.replaceChildren(...nodes);
   box.hidden = false;
 }
+function updateRememberInfo() {
+  $("tokenInfo").textContent =
+    "Tea can read and operate T3 threads. " +
+    ($("remember")?.checked
+      ? "This browser saves your token until it expires or you disconnect."
+      : "Your token stays in this browser for this session only.");
+}
+$("remember").onchange = updateRememberInfo;
 function openSetupMode({
   title = "Connect to T3 Code",
   noticeTitle = "",
@@ -477,9 +543,9 @@ function openSetupMode({
   $("setup").hidden = false;
   $("nickname").hidden = !showNickname;
   $("back").hidden = !showBack;
-  if (repairAccount) {
-    $("remember").checked = !!repairAccount.remember;
-  }
+  if ($("remember")) $("remember").checked = !!repairAccount?.remember;
+  updateRememberInfo();
+  $("link").value = "";
   setSetupNotice(noticeTitle, noticeDetail);
   updateLinkHint("");
   setConnectionState(CONNECTION_STATES.DISCONNECTED);
@@ -488,6 +554,16 @@ function openSetupMode({
 }
 function setConnectionState(state, info = null) {
   connState = state;
+  const connected = state === CONNECTION_STATES.CONNECTED;
+  $("conversation").hidden = !connected;
+  $("new").hidden = $("more").hidden = !connected;
+  if (!connected) {
+    for (const menu of [$("panelMenu"), $("addMenu")])
+      if (menu.matches(":popover-open")) menu.hidePopover();
+    guide.hidden = true;
+    if ($("workspacePanel")?.open) $("workspacePanel").close();
+    if (liveSession?.isRunning()) liveSession.stop();
+  }
   const badge = $("connBadge");
   if (badge) {
     const view = connectionBadge(state, session);
@@ -525,14 +601,18 @@ function setConnectionState(state, info = null) {
   const actions = el("div", undefined, "conn-banner-actions");
   if (info ? info.canRetry : state !== CONNECTION_STATES.AUTH_EXPIRED) {
     const retryBtn = button("Retry", async () => {
+      if (locked) return;
+      retryBtn.disabled = true;
+      retryBtn.textContent = "Retrying…";
       await refresh(true);
+      if (!$("conversation").hidden) $("ask").focus();
     });
     retryBtn.className = "primary";
     actions.append(retryBtn);
   }
   if (info ? info.canRepair : state !== CONNECTION_STATES.NO_PROJECTS) {
     const repairBtn = button("Reconnect", async () => {
-      if (!(await canLeave())) return;
+      if (locked || !(await canLeave())) return;
       openSetupMode({
         title: "Reconnect " + (session?.name || session?.label || "T3"),
         noticeTitle: title,
@@ -547,17 +627,15 @@ function setConnectionState(state, info = null) {
     actions.append(repairBtn);
   }
   if (session && state !== CONNECTION_STATES.NO_PROJECTS) {
-    actions.append(
-      button("Disconnect", async () => {
-        ask.value = "";
-        rememberDraft();
-        await forget(session);
-        location.reload();
-      }),
-    );
+    actions.append(button("Account settings", () => $("settings").click()));
   }
   banner.replaceChildren(el("strong", title), el("p", detail), actions);
   banner.hidden = false;
+  if (
+    !document.querySelector("dialog[open]") &&
+    document.activeElement === document.body
+  )
+    actions.firstElementChild?.focus();
 }
 if ($("connBadge")) {
   $("connBadge").onclick = () => {
@@ -572,10 +650,16 @@ const connect = (raw) => guard(() => connectAccount(raw))();
 async function connectAccount(raw) {
   const submit = $("connect").lastElementChild;
   if (submit.disabled) return;
+  if (!validatePairInput(raw).valid) {
+    updateLinkHint(raw);
+    $("link").focus();
+    return;
+  }
   submit.disabled = true;
   submit.textContent = "Connecting…";
   $("link").value = "";
   updateLinkHint("");
+  setSetupNotice("", "");
   setConnectionState(CONNECTION_STATES.CONNECTING);
   try {
     const fresh = await pair(raw);
@@ -604,14 +688,16 @@ async function connectAccount(raw) {
         remember,
       };
     }
-    setSetupNotice("", "");
     await storeAccount(account);
     await activate(account, windowId);
   } catch (e) {
     setConnectionState(CONNECTION_STATES.DISCONNECTED);
     const info = classifyConnectionError(e);
-    setSetupNotice(info.title, info.detail);
-    throw e;
+    setSetupNotice(
+      info?.title || "Couldn’t connect to T3",
+      info?.detail || e.message,
+    );
+    $("link").focus();
   } finally {
     submit.disabled = false;
     submit.textContent = "Connect to T3";
@@ -664,11 +750,21 @@ function lock(value) {
     $(id).disabled = value;
   for (const button of document.querySelectorAll(".compare-detail button"))
     button.disabled = value || !!run;
-  $("send").disabled = value || !$("project").value;
+  const loadingThread = !!$("thread").value && !thread;
+  $("workspace").disabled = value || loadingThread;
+  $("send").disabled = value || loadingThread || !$("project").value;
   $("send").hidden = !!run;
   $("stop").hidden = !run;
   $("stop").disabled = value || !!interrupting;
 }
+function updateModelName() {
+  const provider = $("provider").value.trim(),
+    model = $("slug").value.trim();
+  $("modelName").textContent =
+    provider && model ? provider + " · " + model : "Choose a model";
+  $("modelName").title = $("modelName").textContent;
+}
+$("provider").oninput = $("slug").oninput = updateModelName;
 function models() {
   const values = [
     shell.projects.find((p) => p.id === $("project").value)
@@ -687,6 +783,8 @@ function models() {
     );
   $("provider").value = values[0]?.instanceId || "codex";
   $("slug").value = values[0]?.model || "";
+  updateModelName();
+  $("model").open = !$("slug").value || !$("provider").value;
 }
 registerViews($("route"));
 const work = workspace({
@@ -833,7 +931,7 @@ async function branchFrom(
 }
 function threads(id) {
   $("thread").replaceChildren(
-    new Option("＋ New conversation", ""),
+    new Option("New conversation", ""),
     ...work.order(
       shell.threads.filter(
         (t) => t.projectId === $("project").value && !t.archivedAt,
@@ -875,7 +973,23 @@ async function refresh(restore = false) {
     await select();
   } catch (e) {
     const info = classifyConnectionError(e);
-    setConnectionState(info.state, info);
+    if (info) {
+      if (
+        info.state === CONNECTION_STATES.NO_PROJECTS ||
+        info.state === CONNECTION_STATES.AUTH_EXPIRED
+      ) {
+        clearTimeout(timer);
+        readSerial++;
+      }
+      setConnectionState(info.state, info);
+    } else if (connState !== CONNECTION_STATES.CONNECTED) {
+      setConnectionState(CONNECTION_STATES.OFFLINE, {
+        title: "Couldn’t load T3 projects",
+        detail: e.message,
+        canRetry: true,
+      });
+      return;
+    }
     throw e;
   } finally {
     lock(false);
@@ -949,7 +1063,10 @@ async function select(moving = false) {
   $("open").hidden = !id;
   $("model").hidden = !!id;
   $("empty").hidden = !!id;
-  $("mode").textContent = "New threads use approval-required mode.";
+  $("emptyThread").hidden = true;
+  $("mode").textContent = id ? "Loading conversation…" : "";
+  $("moreTasks").open = false;
+  lock(locked);
   $("open").href =
     "https://app.t3.codes/threads/" +
     encodeURIComponent(session.environment) +
@@ -962,7 +1079,6 @@ async function select(moving = false) {
       environment: session.environment,
     },
   });
-  lock(locked);
   if (id) await read();
 }
 function addFollowUp(question) {
@@ -1029,6 +1145,7 @@ function commands() {
   if (
     locked ||
     !chatSession ||
+    $("conversation").hidden ||
     dialog.open ||
     document.querySelector("main").hidden
   )
@@ -1545,7 +1662,9 @@ function draw(projection) {
               .join("\n");
             return { context, evidence };
           };
-          n.append(
+          const more = el("details", undefined, "reply-actions");
+          more.append(
+            el("summary", "More actions"),
             button("Branch", () => branchFrom(prompt, display, false, prior())),
             button("Edit and branch", () =>
               branchFrom(prompt, display, true, prior(), "Edit this question"),
@@ -1562,6 +1681,10 @@ function draw(projection) {
                 "Question copied to draft. Attach any sources again before sending.";
             }),
           );
+          more.ontoggle = () => {
+            if (more.open) more.scrollIntoView({ block: "nearest" });
+          };
+          n.append(more);
         }
       }
       if (
@@ -1593,6 +1716,7 @@ function draw(projection) {
     }),
   );
   $("messages").replaceChildren(...nodes);
+  $("emptyThread").hidden = !!nodes.length || !!run;
   if ($("queryChat").value) findInChat();
   else if (down) box.scrollTop = box.scrollHeight;
 }
@@ -1602,6 +1726,8 @@ async function checkForUpdates() {
   if (
     checking ||
     !thread ||
+    connState === CONNECTION_STATES.NO_PROJECTS ||
+    connState === CONNECTION_STATES.AUTH_EXPIRED ||
     locked ||
     run ||
     (pending && !pending.runId && Date.now() - pending.time < 10000) ||
@@ -1615,13 +1741,6 @@ async function checkForUpdates() {
     await read(true);
   } catch (e) {
     lastProjection = undefined;
-    const info = classifyConnectionError(e);
-    if (
-      info.state === CONNECTION_STATES.AUTH_EXPIRED ||
-      info.state === CONNECTION_STATES.OFFLINE
-    ) {
-      setConnectionState(info.state, info);
-    }
     $("status").textContent =
       "T3 refresh failed. Retrying while this conversation is open.";
   } finally {
@@ -1642,12 +1761,16 @@ async function read(background = false) {
     if (turn !== epoch || serial !== readSerial) return;
     const info = classifyConnectionError(e);
     if (
-      info.state === CONNECTION_STATES.AUTH_EXPIRED ||
-      info.state === CONNECTION_STATES.OFFLINE
+      info?.state === CONNECTION_STATES.AUTH_EXPIRED ||
+      info?.state === CONNECTION_STATES.OFFLINE
     ) {
       setConnectionState(info.state, info);
     }
-    if (!background && (run || pending || !thread)) {
+    if (
+      !background &&
+      info?.state !== CONNECTION_STATES.AUTH_EXPIRED &&
+      (run || pending || !thread)
+    ) {
       clearTimeout(timer);
       const seconds = Math.min(30, 2 ** Math.min(5, failures++));
       $("status").textContent =
@@ -1658,8 +1781,6 @@ async function read(background = false) {
   }
   if (turn !== epoch || serial !== readSerial) return;
   failures = 0;
-  if (connState !== CONNECTION_STATES.CONNECTED)
-    setConnectionState(CONNECTION_STATES.CONNECTED);
   if (
     background &&
     (locked ||
@@ -1668,6 +1789,8 @@ async function read(background = false) {
       document.querySelector("dialog[open]:not(.docked)"))
   )
     return;
+  if (connState !== CONNECTION_STATES.CONNECTED)
+    setConnectionState(CONNECTION_STATES.CONNECTED);
   const signature = JSON.stringify([
     p.thread.id,
     p.thread.updatedAt,
@@ -1692,7 +1815,9 @@ async function read(background = false) {
   $("mode").textContent = [
     thread.modelSelection.instanceId,
     thread.modelSelection.model,
-    thread.runtimeMode,
+    thread.runtimeMode === "approval-required"
+      ? "Approval required"
+      : thread.runtimeMode,
   ].join(" · ");
   if (interrupting !== run?.id) interrupting = null;
   $("status").classList.toggle("running", !!run);
@@ -1704,7 +1829,9 @@ async function read(background = false) {
         : "T3 · " + run.status + "…"
       : latest?.status === "failed"
         ? "Run failed. Check the thread in T3."
-        : latest?.status || "Ready";
+        : !latest || latest.status === "completed"
+          ? ""
+          : latest.status;
   updateLive(id, p);
   lock(locked);
   if (liveSession?.isRunning()) {
@@ -1744,7 +1871,8 @@ async function start() {
   api = client(session);
   $("setup").hidden = true;
   document.querySelector("main").hidden = false;
-  $("settings").hidden = $("new").hidden = false;
+  $("settings").hidden = false;
+  setConnectionState(CONNECTION_STATES.CONNECTING);
   await refresh(true);
   await consumeSelection();
 }
@@ -1789,6 +1917,7 @@ $("settings").onclick = guard(async () => {
     $("accounts").selectedOptions[0].text = newName;
     dialog.close();
   });
+  save.className = "primary";
   const repair = button("Reconnect / Re-pair", async () => {
     dialog.close();
     await new Promise((r) => setTimeout(r, 0));
@@ -1825,11 +1954,12 @@ $("settings").onclick = guard(async () => {
     meta.append(row);
   }
   if (
-    await confirm(
+    (await confirm(
       "Account settings",
       [
         el("strong", session.label + " · T3 " + session.version),
         meta,
+        el("strong", "Account name"),
         name,
         label,
         el(
@@ -1839,13 +1969,23 @@ $("settings").onclick = guard(async () => {
         save,
         repair,
         add,
+      ],
+      "Disconnect…",
+    )) &&
+    (await confirm(
+      "Disconnect " + (session.name || session.label) + "?",
+      [
         el(
-          "small",
-          "Disconnect removes this account from Chrome. Revoke access in T3 to invalidate its token.",
+          "div",
+          "This removes the account from this browser, including local drafts, boards, prompts, watches and schedules.",
+        ),
+        el(
+          "div",
+          "Your T3 conversations stay on the server. Revoke access in T3 to invalidate the token.",
         ),
       ],
       "Disconnect",
-    )
+    ))
   ) {
     ask.value = "";
     rememberDraft();
@@ -2121,12 +2261,20 @@ $("attach").onclick = guard(() => attach());
 $("actions").onchange = () => {
   sources = [];
   chips();
+  $("attach").classList.toggle("include-controls", $("actions").checked);
   $("status").textContent = $("actions").checked
     ? "Attach again to include visible control labels for reviewed actions."
     : "Control sharing off. Attach again.";
 };
 async function consumeSelection() {
-  if (!api || locked || run || document.querySelector("dialog[open]")) return;
+  if (
+    !api ||
+    $("conversation").hidden ||
+    locked ||
+    run ||
+    document.querySelector("dialog[open]")
+  )
+    return;
   const turn = epoch,
     entry = await takeSelection(windowId);
   if (!entry || turn !== epoch) return;
@@ -2270,7 +2418,7 @@ async function review({ source, control, action }) {
   }
 }
 async function send(direct = false) {
-  if (run || locked) return;
+  if (run || locked || $("conversation").hidden) return;
   const prompt = $("ask").value.trim();
   if (/^@(?:browser|chrome)(?:\s|$)/i.test(prompt)) {
     if (sources.length || picture)
@@ -2315,8 +2463,11 @@ async function send(direct = false) {
     };
   if (!project.value) throw Error("Add a project in T3 Code, then refresh.");
   let id = $("thread").value;
-  if (!id && (!model.instanceId || !model.model))
+  if (!id && (!model.instanceId || !model.model)) {
+    $("model").open = true;
+    $(model.instanceId ? "slug" : "provider").focus();
     throw Error("Enter the provider instance and model ID from T3.");
+  }
   if (id && !thread) throw Error("Refresh the thread first.");
   if (
     (connectedRequest(prompt) ||
@@ -2839,8 +2990,7 @@ import {
 const voice = mountVoice({
   account: () => session,
   insert,
-  available: () =>
-    !!session && !locked && !document.querySelector("main").hidden,
+  available: () => !!session && !locked && !$("conversation").hidden,
 });
 let liveSettings = { ...DEFAULT_LIVE_SETTINGS };
 let liveSession = null;
@@ -2933,7 +3083,7 @@ $("liveOpen").onclick = guard(async () => {
     updateLiveBar("idle");
     return;
   }
-  if (!session || locked || document.querySelector("main").hidden) return;
+  if (!session || locked || $("conversation").hidden) return;
   liveSession = createLiveSession({
     account: () => session,
     settings: liveSettings,
@@ -2976,8 +3126,7 @@ $("liveEnd").onclick = () => {
   updateLiveBar("idle");
 };
 window.addEventListener("keydown", (e) => {
-  if (!liveSettings.enabled || !session || document.querySelector("main").hidden)
-    return;
+  if (!liveSettings.enabled || !session || $("conversation").hidden) return;
   if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
     if (e.key.toLowerCase() === "l") {
       e.preventDefault();
@@ -3013,6 +3162,7 @@ document.addEventListener("visibilitychange", () => {
     $("speakReply").checked = false;
   } else if (
     api &&
+    !$("conversation").hidden &&
     thread &&
     !run &&
     !locked &&
@@ -3081,6 +3231,7 @@ function addReviewed(items) {
   chips();
 }
 mount({
+  withIcon,
   confirm,
   account: () => session?.id,
   storage: () =>
@@ -3093,6 +3244,8 @@ mount({
 import { requestCards } from "./agent/requests.js";
 import { mountTasks } from "./agent/panel.js";
 const browserTasks = mountTasks({
+  starter,
+  withIcon,
   session: () => session,
   thread: () => thread,
   api: () => api,

@@ -132,6 +132,13 @@ try {
       .map((t) => t.id);
     await chrome.tabs.group({ tabIds });
   });
+  await click("Compare open tabs");
+  assert.match(
+    await panel.getByPlaceholder("What should Tea do?").inputValue(),
+    /Compare the selected tabs/,
+  );
+  assert.equal(commands.length, 0);
+  await close();
   await panel.fill("#ask", "@Chrome Compare reports");
   await panel.click("#send");
   await panel.getByPlaceholder("Filter tabs by title or site").fill("Other");
@@ -157,8 +164,10 @@ try {
   await panel.reload();
   await panel.waitForSelector("#empty");
   await panel.waitForSelector('#taskLauncher:text-is("Tasks")', {
+    state: "attached",
     timeout: 13000,
   });
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("done · Compare reports");
   assert.match(await panel.innerText("#tasks"), /price is 36/);
@@ -166,6 +175,7 @@ try {
   assert.doesNotMatch(commands[1].text, /PRIVATE|Old text|Price: 36/);
   assert.match(commands[2].text, /Price: 36/);
   await close();
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("New task");
   await panel.getByPlaceholder("What should Tea do?").fill("Save report");
@@ -192,6 +202,7 @@ try {
   );
   await click("Open conversation");
   await panel.waitForSelector("#messages .assistant");
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("T3 bridge");
   await panel.getByLabel("Bind current tab").check();
@@ -210,6 +221,7 @@ try {
   await click("Check now");
   await panel.waitForSelector('#tasks:has-text("T3 request")');
   await close();
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("T3 request · Check stock");
   assert.match(await panel.innerText("#tasks"), /Proposed by an agent/);
@@ -226,6 +238,7 @@ try {
   );
   await close();
   await first.bringToFront();
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("T3 request · Check stock");
   await click("Dismiss");
@@ -246,6 +259,7 @@ try {
     await chrome.storage.session.set({ [key]: { ...item, when: Date.now() } });
     await chrome.alarms.create(key, { when: Date.now() + 100 });
   });
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("Scheduled report · Stock report");
   await click("Copy report to unsent draft");
@@ -261,6 +275,7 @@ try {
     getSelection().removeAllRanges();
     getSelection().addRange(range);
   });
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("Rewrite");
   await click("Use selected text");
@@ -281,6 +296,7 @@ try {
     ),
   );
   const ideas = async (name) => {
+    await panel.click("#add");
     await panel.click("#taskLauncher");
     await panel
       .locator("#tasks")
@@ -348,6 +364,7 @@ try {
     });
     await chrome.alarms.create(k, { when: Date.now() + 100 });
   });
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await panel.waitForSelector('#tasks:has-text("blocked ·")');
   await close();
@@ -355,6 +372,7 @@ try {
     await first.evaluate(() => Number(document.body.dataset.saves)),
     1,
   );
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await panel
     .locator("#tasks")
@@ -380,6 +398,7 @@ try {
     await chrome.storage.session.set({ [key]: { ...item, when: Date.now() } });
     await chrome.alarms.create(key, { when: Date.now() + 100 });
   });
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await panel.waitForSelector(
     '#tasks:has-text("running · Analyze stock"), #tasks:has-text("done · Analyze stock"), #tasks:has-text("blocked · Analyze stock")',
@@ -397,6 +416,7 @@ try {
       '<div style="height:2400px"></div><a href="/other?page=4&query=localonly">More results</a>',
     ),
   );
+  await panel.click("#add");
   await panel.click("#taskLauncher");
   await click("New task");
   await panel.getByPlaceholder("What should Tea do?").fill("Explore results");

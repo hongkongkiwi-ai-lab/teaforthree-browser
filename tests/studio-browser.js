@@ -3,6 +3,7 @@ export async function studioChecks(panel, page) {
   const click = (name) =>
     panel.getByRole("button", { name, exact: true }).click();
   const tools = async (name) => {
+    await panel.click("#add");
     await click("Tools");
     await click(name);
   };
@@ -23,6 +24,7 @@ export async function studioChecks(panel, page) {
   await panel.click(".chip button");
   assert.match(await panel.innerText("#detail"), /Reviewed only/);
   await panel.click("#cancel");
+  await panel.click("#add");
   await click("Pick");
   await page.waitForSelector("html > div");
   await page.click("p");
@@ -47,7 +49,7 @@ export async function studioChecks(panel, page) {
   await tools("Record or replay");
   panel.once("dialog", (d) => d.accept());
   await click("Record clicks");
-  await panel.waitForSelector("#tea-bar .live");
+  await panel.waitForSelector("#studioActivity");
   await page.click("button");
   await click("● Recording");
   await click("Finish recording");
@@ -264,6 +266,7 @@ export async function studioChecks(panel, page) {
 export async function checkSlides(panel) {
   const click = (name) =>
     panel.getByRole("button", { name, exact: true }).click();
+  await panel.click("#add");
   await click("Tools");
   await click("Files and exports");
   await click("Make slides");

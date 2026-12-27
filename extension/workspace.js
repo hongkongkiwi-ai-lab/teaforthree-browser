@@ -919,7 +919,7 @@ export function workspace({ context, draft, plan, refresh }) {
           ),
         );
       }
-      launcher.textContent = "Workspace";
+      launcher.querySelector("span").textContent = "Workspace";
     }
     const link = action("Share this board", async () => {
       if (!c.thread) throw Error("Refresh the conversation first.");
@@ -1041,7 +1041,7 @@ export function workspace({ context, draft, plan, refresh }) {
     try {
       const b = await native("read", { id: r.remote });
       if (key() === k)
-        launcher.textContent = b.request
+        launcher.querySelector("span").textContent = b.request
           ? "Review request"
           : b.revision !== revision || active !== k
             ? "Workspace •"
@@ -1057,7 +1057,7 @@ export function workspace({ context, draft, plan, refresh }) {
     order,
     reset() {
       if (box.open) box.close();
-      launcher.textContent = "Workspace";
+      launcher.querySelector("span").textContent = "Workspace";
       active = "";
       revision = 0;
     },

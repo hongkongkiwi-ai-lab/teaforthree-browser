@@ -179,6 +179,7 @@ try {
   const page = await ctx.newPage();
   await page.goto(base + "/page");
   await page.bringToFront();
+  await panel.click("#add");
   await panel.click("#apps");
   await panel.waitForSelector("#detail :text('Enabled · Signed in')");
   await panel.click("text=Use in draft");
@@ -229,6 +230,7 @@ try {
   await panel.fill("#ask", "");
   await guidedChecks(panel, page);
   await studioChecks(panel, page);
+  await panel.click("#add");
   await panel.click("#actions");
   await panel.click("#attach");
   await panel.waitForSelector(".chip");
@@ -242,6 +244,7 @@ try {
   await panel.fill("#ask", "Compare @second");
   await panel.press("#ask", "Enter");
   assert.equal(await panel.inputValue("#ask"), "Compare [2] ");
+  await panel.click("#more");
   await panel.click("#schedule");
   assert.equal(await panel.isVisible("#jobTime"), false);
   await panel.click("#cancel");
@@ -315,6 +318,7 @@ try {
   assert.doesNotMatch(await panel.innerText("dialog"), /Sam/);
   await panel.click("#cancel");
   stale = true;
+  await panel.click("#add");
   await panel.click("#actions");
   await panel.click("#attach");
   await panel.waitForSelector(".chip");
@@ -359,6 +363,7 @@ try {
   assert.equal(await panel.isVisible("#accounts"), false);
   const firstThread = await panel.inputValue("#thread");
   runs.at(-1).status = "running";
+  await panel.click("#more");
   await panel.click("#refresh");
   await panel.waitForSelector("#stop");
   failHistory = true;
@@ -369,6 +374,7 @@ try {
   await panel.waitForSelector("#send");
   console.log("Pass: transient history failure recovers the active run.");
   runs.at(-1).status = "running";
+  await panel.click("#more");
   await panel.click("#refresh");
   await panel.waitForSelector("#stop");
   await panel.click("#stop");
@@ -377,6 +383,7 @@ try {
   await panel.waitForSelector("#send");
   assert.ok(!commands.some((c) => c.type === "run.interrupt"));
   runs.at(-1).status = "running";
+  await panel.click("#more");
   await panel.click("#refresh");
   await panel.waitForSelector("#stop");
   await panel.click("#stop");
@@ -412,9 +419,11 @@ try {
   );
   assert.equal(commands.at(-1).runId, runs.at(-1).id);
   runs.at(-1).status = "interrupted";
+  await panel.click("#more");
   await panel.click("#refresh");
   await panel.waitForSelector("#send");
   await panel.fill("#ask", "Private work shortcut");
+  await panel.click("#add");
   await panel.click("#prompts");
   await panel.fill("#shortcutName", "work");
   await panel.click("#ok");
@@ -425,16 +434,19 @@ try {
   await panel.waitForSelector("#choices button");
   await panel.press("#ask", "Tab");
   assert.equal(await panel.inputValue("#ask"), "Use Private work shortcut");
+  await panel.click("#add");
   await panel.click("#prompts");
   await panel.fill("#shortcutName", "WORK");
   assert.ok(await panel.isDisabled("#ok"));
   await panel.click("#cancel");
+  await panel.click("#more");
   await panel.click("#schedule");
   await panel.check("#repeatDaily");
   await panel.click("#ok");
   await panel.waitForFunction(() =>
     document.querySelector("#status").textContent.includes("Scheduled for"),
   );
+  await panel.click("#more");
   await panel.click("#schedule");
   await panel.click("text=Cancel schedule");
   await panel.waitForSelector(".job", { state: "detached" });
@@ -487,6 +499,7 @@ try {
     .click();
   await panel.waitForSelector("#workspacePanel .shortlist strong");
   await panel.getByRole("dialog").getByText("Close", { exact: true }).click();
+  await panel.click("#more");
   await panel.click("#findChat");
   await panel.fill("#queryChat", "End of comparison");
   assert.equal(await panel.innerText("#matchCount"), "1/1");
@@ -528,6 +541,7 @@ try {
     .locator(".assistant button:text-is('Save answer')")
     .last()
     .click();
+  await panel.click("#more");
   await panel.click("#library");
   await panel.getByText("Saved answers", { exact: true }).click();
   await panel
@@ -546,6 +560,7 @@ try {
     id: crypto.randomUUID(),
     text: "| Field | Type | Options |\n|---|---|---|\n| Private note | text | |\n| City | text | |",
   });
+  await panel.click("#more");
   await panel.click("#refresh");
   await panel.getByPlaceholder("Private note").fill("session-only");
   await panel.reload();
@@ -564,6 +579,7 @@ try {
       ),
     false,
   );
+  await panel.click("#more");
   await panel.click("#workspace");
   const desk = panel.locator("#workspacePanel");
   await desk.getByText("Dock", { exact: true }).click();
@@ -588,6 +604,7 @@ try {
   await desk.getByText("Review answers", { exact: true }).click();
   assert.match(await panel.inputValue("#ask"), /Region: West/);
   await panel.fill("#ask", "");
+  await panel.click("#more");
   await panel.click("#workspace");
   assert.equal(await board.inputValue(), example);
   await board.fill(
@@ -604,12 +621,14 @@ try {
   assert.doesNotMatch(checkpoint, /session-only/);
   await panel.fill("#ask", "");
   messages.push({ role: "user", id: crypto.randomUUID(), text: checkpoint });
+  await panel.click("#more");
   await panel.click("#refresh");
   await panel.getByText("Resume board", { exact: true }).click();
   panel.once("dialog", (d) => d.accept());
   await desk.getByText("Load local copy", { exact: true }).click();
   await desk.getByText("2 of 2 done").waitFor();
   await desk.getByText("Close", { exact: true }).click();
+  await panel.locator(".reply-actions summary").first().click();
   await panel
     .locator(".assistant button:text-is('Retry with model')")
     .first()
@@ -620,6 +639,7 @@ try {
     "Pass: workspace, folder, pin, forms, task dashboard and model retry review",
   );
   await panel.fill("#ask", "Discard this draft");
+  await panel.click("#more");
   await panel.click("#settings");
   await panel.click("text=Add account");
   await panel.click("#ok");
@@ -660,6 +680,7 @@ try {
   other.listen(0, "127.0.0.1");
   await once(other, "listening");
   try {
+    await panel.click("#more");
     await panel.click("#settings");
     await panel.click("text=Add account");
     await panel.fill("#nickname", "Personal");
@@ -686,6 +707,7 @@ try {
       () => document.querySelector("#project").value === "other",
     );
     assert.equal(await panel.inputValue("#thread"), "");
+    await panel.click("#add");
     await panel.click("#prompts");
     assert.doesNotMatch(
       await panel.innerText("#detail"),
@@ -701,6 +723,7 @@ try {
     await panel.waitForSelector(".assistant");
     assert.equal(await panel.inputValue("#thread"), firstThread);
     assert.equal(await panel.inputValue("#ask"), "");
+    await panel.click("#add");
     await panel.click("#prompts");
     assert.match(await panel.innerText("#detail"), /Private work shortcut/);
     await panel.click("#cancel");
@@ -708,7 +731,10 @@ try {
     await panel.waitForFunction(
       () => document.querySelector("#project").value === "other",
     );
+    await panel.click("#more");
     await panel.click("#settings");
+    await panel.click("#ok");
+    await panel.waitForSelector("#dialogTitle:has-text('Disconnect')");
     await panel.click("#ok");
     await panel.waitForSelector(".assistant");
     assert.equal(await panel.isVisible("#accounts"), false);
@@ -719,7 +745,10 @@ try {
     other.closeAllConnections();
     other.close();
   }
+  await panel.click("#more");
   await panel.click("#settings");
+  await panel.click("#ok");
+  await panel.waitForSelector("#dialogTitle:has-text('Disconnect')");
   await panel.click("#ok");
   await panel.waitForSelector("#setup");
   assert.equal(
