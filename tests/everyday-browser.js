@@ -1,6 +1,8 @@
 // Exercise the actual extension against locally fulfilled pages only.
 // These two test grants stand in for manually clicking the toolbar button.
 import { launch } from "./live.js";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import {
   cpSync,
   mkdtempSync,
@@ -12,8 +14,39 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 const dir = mkdtempSync(join(tmpdir(), "tea-local-"));
+const server = createServer((req, res) => {
+  const send = (x, code = 200) => {
+    res.writeHead(code, { "content-type": "application/json" });
+    res.end(JSON.stringify(x));
+  };
+  if (req.url === "/.well-known/t3/environment")
+    return send({
+      environmentId: "env-local",
+      label: "Local T3",
+      serverVersion: "test",
+      orchestrationProtocolVersion: 2,
+    });
+  if (req.url === "/oauth/token")
+    return send({
+      token_type: "Bearer",
+      access_token: "token-local",
+      expires_in: 3600,
+      scope: "orchestration:read orchestration:operate",
+    });
+  if (req.url === "/api/orchestration/shell")
+    return send({
+      projects: [{ id: "p1", name: "Demo", defaultModelSelection: { instanceId: "codex", model: "fixture" } }],
+      threads: [],
+      providers: [{ instanceId: "codex", name: "Codex", models: [{ id: "fixture", name: "Fixture" }] }],
+    });
+  res.writeHead(404);
+  res.end();
+});
 let ctx;
 try {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = "http://127.0.0.1:" + server.address().port;
   cpSync(process.env.SIDECAR_TEST_EXTENSION || "extension", dir, {
     recursive: true,
   });
@@ -49,6 +82,11 @@ try {
   ctx = browser.ctx;
   const panel = browser.panel;
   panel.setDefaultTimeout(5000);
+  await panel.waitForSelector("#setup");
+  await panel.fill("#link", base + "/pair#token=pair1");
+  await panel.click("#connect button");
+  await panel.waitForSelector("main:not([hidden])");
+  await panel.waitForSelector("#suggestions:not([hidden])");
   await ctx.route("https://**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.hostname === "mail.google.com")
@@ -62,10 +100,10 @@ try {
   await mail.goto("https://mail.google.com/mail/u/0/#inbox/abc");
   await mail.bringToFront();
   const mark = panel
-    .locator("#quickTasks")
+    .locator("#suggestions")
     .getByText("Mark this email as important");
-  await panel.fill("#localTask input", "Can you mark and mail as important?");
-  await panel.click("#localTask button");
+  await panel.fill("#ask", "Can you mark and mail as important?");
+  await panel.click("#send");
   await panel.waitForSelector("#detail:has-text('Meeting tomorrow')");
   await panel.click("#cancel");
   assert.equal(
@@ -91,7 +129,7 @@ try {
   await mark.click();
   await panel.waitForSelector("#guide:has-text('shows this conversation')");
   assert.equal(await panel.isVisible("dialog"), false);
-  await panel.locator("#quickTasks").getByText("Find jobs on LinkedIn").click();
+  await panel.locator("#suggestions").getByText("Find jobs on LinkedIn").click();
   await panel.getByPlaceholder("Role or keywords").fill("Marketing manager");
   await panel.getByPlaceholder("Location", { exact: true }).fill("London");
   const created = ctx.waitForEvent("page");
@@ -110,5 +148,7 @@ try {
   );
 } finally {
   await ctx?.close();
+  server.closeAllConnections();
+  server.close();
   rmSync(dir, { recursive: true, force: true });
 }

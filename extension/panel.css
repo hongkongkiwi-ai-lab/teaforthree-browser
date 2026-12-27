@@ -537,13 +537,6 @@ form .remember {
   max-height: 120px;
   overflow: auto;
 }
-#quickTasks {
-  display: grid;
-  gap: 6px;
-}
-#quickTasks button {
-  text-align: left;
-}
 #guide {
   margin: 8px 12px;
   padding: 10px;
@@ -560,11 +553,6 @@ form .remember {
   display: grid;
   gap: 4px;
 }
-#quickStart hr {
-  margin: 20px 0;
-  border: none;
-  border-top: 1px solid var(--line);
-}
 #empty .brew {
   width: 76px;
 }
@@ -572,21 +560,6 @@ form .remember {
   max-height: 40vh;
 }
 
-#localTask {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-#localTask input {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-}
-#localTask button {
-  width: auto;
-  flex: none;
-  padding: 7px 14px;
-}
 .conn-badge {
   display: inline-flex;
   align-items: center;
@@ -737,10 +710,6 @@ form .remember {
   display: grid;
   gap: 4px;
 }
-#quickStart h2 {
-  font-size: 16px;
-  margin: 4px 0;
-}
 .conn-banner {
   border-radius: 10px;
   padding: 10px 12px;
@@ -801,9 +770,6 @@ form .remember {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-}
-#quickTasks button {
-  font-size: 13px;
 }
 .voice-row {
   display: flex;

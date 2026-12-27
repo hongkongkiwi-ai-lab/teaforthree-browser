@@ -93,17 +93,6 @@ let session,
 import { intent, recipes, searchURL, defaults, gmail } from "./everyday.js";
 import { allow } from "./rules.js";
 const guide = $("guide");
-$("localTask").onsubmit = (e) => {
-  e.preventDefault();
-  const text = e.target.querySelector("input").value.trim(),
-    kind = intent(text);
-  if (kind) guard(() => everyday(kind, text))();
-  else
-    guidance(
-      "Try “Find jobs in London” or “Mark this email as important”. Connect below for other questions.",
-      button("Search the web", () => everyday("web", text)),
-    );
-};
 function guidance(text, ...buttons) {
   guide.replaceChildren(
     el("div", text),
@@ -293,8 +282,7 @@ for (const [name, kind] of [
   ["Plan a trip", "travel"],
   ["Search the web", "web"],
 ]) {
-  for (const id of ["quickTasks", "suggestions"])
-    $(id).append(button(name, () => everyday(kind)));
+  $("suggestions").append(button(name, () => everyday(kind)));
 }
 $("suggestions").append(
   button("Explain this page", async () => {
@@ -469,7 +457,6 @@ function openSetupMode({
   noticeTitle = "",
   noticeDetail = "",
   repairAccount = null,
-  showQuickStart = false,
   showNickname = false,
   showBack = false,
 } = {}) {
@@ -486,7 +473,6 @@ function openSetupMode({
   document.querySelector("main").hidden = true;
   $("new").hidden = $("settings").hidden = true;
   guide.hidden = true;
-  $("quickStart").hidden = !showQuickStart;
   $("setupTitle").textContent = title;
   $("setup").hidden = false;
   $("nickname").hidden = !showNickname;
@@ -553,7 +539,6 @@ function setConnectionState(state, info = null) {
         noticeDetail:
           "Run t3 pair in Terminal and paste the new link below to update this account without losing boards or prompts.",
         repairAccount: session,
-        showQuickStart: false,
         showNickname: false,
         showBack: true,
       });
@@ -1814,7 +1799,6 @@ $("settings").onclick = guard(async () => {
       noticeDetail:
         "Run t3 pair in Terminal and paste the new link below to update this account in place.",
       repairAccount: session,
-      showQuickStart: false,
       showNickname: false,
       showBack: true,
     });
@@ -1825,7 +1809,6 @@ $("settings").onclick = guard(async () => {
     if (!(await canLeave())) return;
     openSetupMode({
       title: "Add T3 account",
-      showQuickStart: false,
       showNickname: true,
       showBack: true,
     });

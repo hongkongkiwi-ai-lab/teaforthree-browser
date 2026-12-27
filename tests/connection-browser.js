@@ -84,7 +84,9 @@ try {
   assert.equal(await panel.textContent("#connBadge"), "Not connected");
   assert.equal(await panel.getAttribute("#connBadge", "data-tone"), "idle");
   assert.equal(await panel.isVisible("#setup"), true);
-  assert.equal(await panel.isVisible("#quickStart"), true);
+  assert.equal(await panel.locator("#quickStart").count(), 0);
+  assert.equal(await panel.locator("#localTask").count(), 0);
+  assert.equal(await panel.locator("#quickTasks").count(), 0);
   assert.equal(
     (await panel.textContent("#setupTitle")).trim(),
     "Connect to T3 Code",
