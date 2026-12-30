@@ -70,7 +70,7 @@ for (const target of process.argv.includes("--include-safari")
       };
       m.browser_specific_settings = {
         gecko: {
-          id: "tea-for-three@hongkongkiwi-ai-lab.github.io",
+          id: "tea-for-three@hongkongkiwi-browser.github.io",
           strict_min_version: "153.0",
           data_collection_permissions: {
             required: [

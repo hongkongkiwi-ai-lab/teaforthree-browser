@@ -38,25 +38,79 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  draft:
+  release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - name: Fetch exact SHA-256 revision
+        run: |
+          git init --object-format=sha256
+          git fetch --depth=1 --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: tea-packages
-      - name: Create an unpublished release
+      - name: Sign CRX and verify release assets
+        env:
+          TAG: ${{ github.ref_name }}
+          CRX_KEY_PEM: ${{ secrets.CRX_KEY_PEM }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${TAG#v}"
+          manifest_version=$(node -p 'require("./extension/manifest.json").version')
+          test "$version" = "$manifest_version" || {
+            echo "Tag $TAG does not match manifest version $manifest_version" >&2
+            exit 1
+          }
+          base="teaforthree-$version"
+          test -s "$base.zip" && test -s "$base-store.zip" && test -s "$base-firefox.zip"
+          if [ -z "${CRX_KEY_PEM:-}" ]; then
+            echo "ERROR: CRX_KEY_PEM secret is required for tagged releases." >&2
+            exit 1
+          fi
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s\n' "$CRX_KEY_PEM" > "$key"
+          chmod 600 "$key"
+          unset CRX_KEY_PEM
+          update_base=$(node -p 'require("./extension/manifest.json").update_url.replace(/updates\.xml$/, "")')
+          name=$(node -p 'require("./package.json").name')
+          node_modules/.bin/crx3 -p "$key" -o "$name.crx" -x updates.xml \
+            --appVersion "$version" --browserVersion 116.0.0.0 \
+            --crxURL "$update_base$name.crx" < "$base.zip"
+          rm -f "$key"
+          grep -Fq 'appid="gkgdpjkpniggjcpbmainkaifljdpcebp"' updates.xml || {
+            echo "Unexpected extension ID in updates.xml" >&2
+            exit 1
+          }
+          sha256sum "$name.crx" updates.xml "$base.zip" "$base-store.zip" "$base-firefox.zip" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          base="teaforthree-${TAG#v}"
-          test -s "$base.zip" && test -s "$base-store.zip" && test -s "$base-firefox.zip"
-          gh release create "$TAG" --verify-tag --draft --generate-notes \
-            --title "Tea for Three ${TAG#v}" "$base.zip" "$base-store.zip" "$base-firefox.zip"
+          set -euo pipefail
+          version="${TAG#v}"
+          base="teaforthree-$version"
+          name=$(node -p 'require("./package.json").name')
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists" >&2
+            exit 1
+          fi
+          gh release create "$TAG" --verify-tag --generate-notes \
+            --title "Tea for Three $version" \
+            "$name.crx" updates.xml SHA256SUMS \
+            "$base.zip" "$base-store.zip" "$base-firefox.zip"

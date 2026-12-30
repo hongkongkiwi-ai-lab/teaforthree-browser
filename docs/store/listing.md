@@ -24,6 +24,6 @@ Paste the pairing URL into Tea. Open a public article, grant access using the te
 
 The single purpose is supervised browser assistance. Active tab and scripting access read approved content and perform reviewed actions. The panel and menus expose those actions. Storage remembers settings and pairing. Alarms support schedules, watches and task recovery. Loopback hosts connect to local T3. Optional site grants let users revisit selected sites. Optional tabs and groups organize sources. History supports lookup, downloads save exports and notifications report outcomes where supported.
 
-[Privacy notice](../../PRIVACY.md) · [Support](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/issues)
+[Privacy notice](../../PRIVACY.md) · [Support](https://github.com/hongkongkiwi-browser/teaforthree-browser/issues)
 
 The [home](home.png), [pairing](connect.png), [review](review.png) and [promotional tile](tile.png) images use Chromium with synthetic data. Capture native screenshots for other stores before submitting.

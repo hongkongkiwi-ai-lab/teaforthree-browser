@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run on the signing Mac after the version tag's Actions run has succeeded.
 set -eu
-repo=hongkongkiwi-ai-lab/teaforthree-browser
+repo=hongkongkiwi-browser/teaforthree-browser
 version=$(node -p 'require("./extension/manifest.json").version')
 tag="v$version"
 commit=$(git rev-parse HEAD)

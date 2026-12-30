@@ -4,15 +4,15 @@
 
 GitHub Actions runs on pull requests, pushes to main, version tags and manual dispatch. It installs locked dependencies and Patchright Chromium, runs the browser and unit suites against an extracted ZIP and retains the three packages for 14 days. A manual run only builds artifacts. For the same checks locally, use Node 24, run `npm ci --ignore-scripts`, `node_modules/.bin/patchright install chromium` and `npm run verify:ci`.
 
-The ordinary ZIP includes Tea’s GitHub update feed. The store ZIP omits that field and retains the same extension files. A store upload still needs its own review. GitHub CI does not have the T3 desktop CLI or the extension signing key.
+The ordinary ZIP includes Tea’s GitHub update feed. The store ZIP omits that field and retains the same extension files. A store upload still needs its own review. Tagged releases sign `teaforthree-browser.crx` in GitHub Actions using the `CRX_KEY_PEM` repository secret, verify the extension ID, generate `updates.xml` and `SHA256SUMS`, and publish all six release assets automatically. Local macOS T3 CLI integration checks remain available via `npm run verify`.
 
 ## Cut a release
 
 1. Review the main branch and its passing checks. Match the three-part version in the extension manifest, package and lockfile. Use a new version for each release. Start from a clean local checkout of the approved commit.
-2. Push a version tag. For example, for version 1.2.0 use `git tag -a v1.2.0 -m "Tea for Three 1.2.0"` and `git push origin v1.2.0`. Only a matching pushed tag creates a draft. An existing release is never replaced by the workflow. Restrict v* tags to release maintainers in GitHub rulesets.
-3. Wait for the draft. On the signing Mac, check out the exact tagged commit, install locked dependencies and Chromium, sign in with the GitHub CLI and run `npm run release:sign`. This requires the real local T3 CLI and original signing key in `~/.config/teaforthree-browser/release.pem` or a file specified by SIGNING_KEY. Keep the key off GitHub.
-4. The command repeats the checks including T3 integration, signs the self-hosted build, checks its ID, and replaces all three draft ZIPs with the freshly verified local builds. Archive timestamps can differ between machines. It uploads the CRX, updates.xml and SHA256SUMS too. After a partial upload, rerun the command while the release is still a draft.
-5. Review the six assets and release notes. Test an upgrade from the previous self-hosted version. Publish the draft as the latest stable release only when ready. Existing self-hosted clients use the latest release’s update feed. To roll back, ship a corrected build with a higher version.
+2. Push a version tag. For example, for version 1.5.0 use `git tag -a v1.5.0 -m "Tea for Three 1.5.0"` and `git push origin v1.5.0`. Only a matching pushed tag creates a release. An existing release is never replaced by the workflow.
+3. Wait for the `Build Tea for Three` workflow to verify the packages, sign `teaforthree-browser.crx` with `CRX_KEY_PEM`, verify extension ID `gkgdpjkpniggjcpbmainkaifljdpcebp`, generate `updates.xml` and `SHA256SUMS`, and publish the GitHub release with all six assets.
+4. For local signing and full T3 integration verification on a Mac, check out the exact tagged commit, install locked dependencies and Chromium, sign in with the GitHub CLI and run `npm run release:sign` (using `~/.config/teaforthree-browser/release.pem` or `SIGNING_KEY`). Keep the private key out of git history.
+5. Review the six assets and release notes. Test an upgrade from the previous self-hosted version. Existing self-hosted clients use the latest release’s update feed. To roll back, ship a corrected build with a higher version.
 
 ## Store submissions
 
