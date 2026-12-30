@@ -34,7 +34,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: tea-packages
-          path: teaforthree-*.zip
+          path: |
+            teaforthree-*.zip
+            teaforthree-*.xpi
           if-no-files-found: error
           retention-days: 14
 
@@ -73,7 +75,7 @@ jobs:
             exit 1
           }
           base="teaforthree-$version"
-          test -s "$base.zip" && test -s "$base-store.zip" && test -s "$base-firefox.zip"
+          test -s "$base.zip" && test -s "$base-store.zip" && test -s "$base-firefox.zip" && test -s "$base-firefox.xpi"
           if [ -z "${CRX_KEY_PEM:-}" ]; then
             echo "ERROR: CRX_KEY_PEM secret is required for tagged releases." >&2
             exit 1
@@ -94,7 +96,7 @@ jobs:
             echo "Unexpected extension ID in updates.xml" >&2
             exit 1
           }
-          sha256sum "$name.crx" updates.xml "$base.zip" "$base-store.zip" "$base-firefox.zip" > SHA256SUMS
+          sha256sum "$name.crx" updates.xml "$base.zip" "$base-store.zip" "$base-firefox.zip" "$base-firefox.xpi" > SHA256SUMS
           sha256sum -c SHA256SUMS
       - name: Publish GitHub release
         env:
@@ -113,4 +115,4 @@ jobs:
           gh release create "$TAG" --verify-tag --generate-notes \
             --title "Tea for Three $version" \
             "$name.crx" updates.xml SHA256SUMS \
-            "$base.zip" "$base-store.zip" "$base-firefox.zip"
+            "$base.zip" "$base-store.zip" "$base-firefox.zip" "$base-firefox.xpi"

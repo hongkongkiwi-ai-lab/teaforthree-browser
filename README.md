@@ -75,6 +75,14 @@ Choose **Read aloud** below a reply or read a page selection from voice settings
 
 Use **T3 chat & tools** to send typed or dictated requests directly to the selected T3 thread, even when a browser shortcut matches. For example, ask “Check my calendar for free time tomorrow and draft an email offering two slots. Wait for me before sending.” Choose **+ → Connected apps** or **More ideas → What apps can I use?** for a searchable list of T3’s MCP servers and skills. **Enabled** describes tool access. **Signed in** reports the gateway’s account status. Unknown status means Tea could not verify it. **Use in draft** prepares a request. Check the destination before sending, especially when browser and T3 accounts differ. Configure apps and review approval requests in T3. Access depends on the thread, provider and permissions. Leave page extracts off when requesting tool use because ordinary extracts ask the agent to answer from those sources only.
 
+## Browser support and installation
+
+| Browser | Package | Channel |
+| --- | --- | --- |
+| **Ungoogled Chromium** | Signed CRX3 via [Extainium](https://github.com/hongkongkiwi-browser/extainium) (`teaforthree-browser.crx`) | GitHub Releases (auto-updates) |
+| **Chrome, Brave, Edge, Opera, Vivaldi, Arc** | Store ZIP (`teaforthree-*-store.zip`) or unpacked `extension/` | Chrome Web Store / Edge Add-ons / Manual |
+| **Firefox, LibreWolf, Zen, Floorp, Waterfox** | Firefox XPI (`teaforthree-*-firefox.xpi`) or ZIP (`teaforthree-*-firefox.zip`, Firefox 153+) | Mozilla Add-ons (AMO) / Manual |
+
 ## Install with Extainium
 
 On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-browser/extainium) and add `hongkongkiwi-browser/teaforthree-browser`. Select **teaforthree-browser.crx**, choose **Add to Extainium**, then install and approve the Chromium prompt. Use the CRX for a stable extension ID across releases.
@@ -83,6 +91,10 @@ On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-
 - Expected ID is `gkgdpjkpniggjcpbmainkaifljdpcebp`.
 - If Chromium downloads the file without offering installation, follow Extainium's desktop setup instructions.
 - Continue with step 3 below.
+
+## Install on Firefox and Gecko browsers
+
+Download `teaforthree-1.4.1-firefox.xpi` from [GitHub Releases](https://github.com/hongkongkiwi-browser/teaforthree-browser/releases), then open `about:addons` → gear icon → **Install Add-on From File** (or `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** for unsigned local builds).
 
 ## Install unpacked and pair on macOS
 

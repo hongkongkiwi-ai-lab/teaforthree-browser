@@ -14,4 +14,4 @@ cp "teaforthree-$version.zip" "teaforthree-$version.zip.verified" "$stage/"
 (cd "$stage" && shasum -a 256 -c "teaforthree-$version.zip.verified")
 node_modules/.bin/crx3 -p "$key" -o "$name.crx" -x updates.xml --appVersion "$version" --browserVersion 116.0.0.0 --crxURL "$base$name.crx" < "$stage/teaforthree-$version.zip"
 cmp "$stage/teaforthree-$version.zip" "teaforthree-$version.zip"
-shasum -a 256 "$name.crx" updates.xml "teaforthree-$version.zip" "teaforthree-$version-store.zip" "teaforthree-$version-firefox.zip" > SHA256SUMS
+shasum -a 256 "$name.crx" updates.xml "teaforthree-$version.zip" "teaforthree-$version-store.zip" "teaforthree-$version-firefox.zip" "teaforthree-$version-firefox.xpi" > SHA256SUMS

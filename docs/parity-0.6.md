@@ -1,6 +1,6 @@
 # Tea for Three 0.6.0 browser parity review
 
-Reviewed 26 December 2026 against [release e68d94a](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/tree/e68d94a). This compares public documentation with released code and existing test evidence. It excludes ongoing voice work. No paid vendor account or live customer workflow was tested for this review.
+Reviewed 26 December 2026 against [release e68d94a](https://github.com/hongkongkiwi-browser/teaforthree-browser/tree/e68d94a). This compares public documentation with released code and existing test evidence. It excludes ongoing voice work. No paid vendor account or live customer workflow was tested for this review.
 
 The most useful next milestone is an approved research task that can continue after the panel closes. Have Tea compare five open job listings, follow a permitted detail link, pause on a login or new site, resume after handoff and return a cited shortlist to the original T3 thread. Switching the foreground tab must leave the task unchanged. Cancelling must prevent further steps. No applications or messages.
 

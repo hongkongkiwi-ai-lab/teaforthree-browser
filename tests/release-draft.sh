@@ -23,5 +23,5 @@ grep -Fq 'appid="gkgdpjkpniggjcpbmainkaifljdpcebp"' updates.xml || {
 }
 shasum -a 256 -c SHA256SUMS
 gh release upload "$tag" -R "$repo" --clobber "teaforthree-$version.zip" \
-  "teaforthree-$version-store.zip" "teaforthree-$version-firefox.zip" teaforthree-browser.crx updates.xml SHA256SUMS
-echo "Signed draft uploaded. Review all six assets and release notes before publishing."
+  "teaforthree-$version-store.zip" "teaforthree-$version-firefox.zip" "teaforthree-$version-firefox.xpi" teaforthree-browser.crx updates.xml SHA256SUMS
+echo "Signed draft uploaded. Review all seven assets and release notes before publishing."

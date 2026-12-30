@@ -27,6 +27,8 @@ shasum -a 256 -c "$folder.sha"
 diff -qr -x .DS_Store extension "$folder"
 node tests/store-package.js
 node ports/build.js
+version=$(node -p 'require("./extension/manifest.json").version')
+cmp "teaforthree-$version-firefox.zip" "teaforthree-$version-firefox.xpi"
 if [ "${1:-full}" = full ]; then
   mv "$folder.sha" "$archive.verified"
 fi

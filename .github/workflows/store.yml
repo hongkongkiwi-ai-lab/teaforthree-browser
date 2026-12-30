@@ -10,7 +10,7 @@ on:
         description: Existing listing to update
         type: choice
         required: true
-        options: [chrome, edge]
+        options: [chrome, edge, firefox]
 permissions:
   contents: read
 jobs:
@@ -29,10 +29,20 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          file="teaforthree-${TAG#v}-store.zip"
+          suffix="store"
+          if [ "${{ inputs.store }}" = "firefox" ]; then
+            suffix="firefox"
+          fi
+          file="teaforthree-${TAG#v}-${suffix}.zip"
           gh release download "$TAG" -p "$file" -p SHA256SUMS
           awk -v file="$file" '$2 == file {print $1 "  " file}' SHA256SUMS | sha256sum -c -
-          unzip -p "$file" manifest.json | jq -e --arg v "${TAG#v}" '.version == $v and (has("update_url") | not)'
+          if [ "${{ inputs.store }}" = "firefox" ]; then
+            unzip -p "$file" manifest.json | jq -e --arg v "${TAG#v}" \
+              '.version == $v and (has("update_url") | not) and (has("side_panel") | not) and (.browser_specific_settings.gecko.id | type == "string")'
+          else
+            unzip -p "$file" manifest.json | jq -e --arg v "${TAG#v}" \
+              '.version == $v and (has("update_url") | not)'
+          fi
           mv "$file" store.zip
       - name: Upload Chrome draft
         if: inputs.store == 'chrome'
@@ -64,4 +74,17 @@ jobs:
           curl -fsS -o /dev/null -H "Authorization: ApiKey $KEY" -H "X-ClientID: $CLIENT" \
             -H 'Content-Type: application/zip' --data-binary @store.zip \
             "https://api.addons.microsoftedge.microsoft.com/v1/products/$PRODUCT/submissions/draft/package"
+      - name: Submit Firefox Add-on (AMO)
+        if: inputs.store == 'firefox'
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          set -euo pipefail
+          : "${AMO_JWT_ISSUER:?Missing AMO_JWT_ISSUER secret}" "${AMO_JWT_SECRET:?Missing AMO_JWT_SECRET secret}"
+          mkdir -p firefox-src amo-out
+          unzip -q store.zip -d firefox-src
+          npx --yes web-ext@10.1.0 lint --source-dir firefox-src --warnings-as-errors
+          npx --yes web-ext@10.1.0 sign --source-dir firefox-src --artifacts-dir amo-out --channel=listed \
+            --api-key="$AMO_JWT_ISSUER" --api-secret="$AMO_JWT_SECRET"
       - run: echo 'Upload accepted. Check processing and review the draft in the store dashboard.' >> "$GITHUB_STEP_SUMMARY"

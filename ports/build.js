@@ -128,6 +128,11 @@ for (const target of process.argv.includes("--include-safari")
     execFileSync("zip", ["-qrX", out, "."], { cwd: folder });
     execFileSync("unzip", ["-t", out]);
     console.log(out);
+    if (firefox) {
+      const xpi = resolve(`${base}-firefox.xpi`);
+      copyFileSync(out, xpi);
+      console.log(xpi);
+    }
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
