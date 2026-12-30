@@ -63,7 +63,7 @@ export async function observePage(request) {
       "input[type=password],input[autocomplete=one-time-code]",
     ),
   ].some(visible);
-  if (signIn)
+  if (signIn && op !== "quote")
     return fail("Sign in yourself in the original tab, then capture it again.");
   const state = () =>
     JSON.stringify([
@@ -226,7 +226,19 @@ export async function observePage(request) {
       const r = new Range();
       r.setStart(n, idx);
       r.setEnd(n, idx + request.quote.length);
-      n.parentElement.scrollIntoView({ block: "center" });
+      n.parentElement.scrollIntoView({ block: "center", behavior: "smooth" });
+      n.parentElement.animate(
+        [
+          { outline: "4px solid #287464", outlineOffset: "4px" },
+          { outline: "2px solid transparent", outlineOffset: "10px" },
+        ],
+        { duration: 3500 },
+      );
+      if (
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+      )
+        document.activeElement.blur();
       const s = getSelection();
       s.removeAllRanges();
       s.addRange(r);

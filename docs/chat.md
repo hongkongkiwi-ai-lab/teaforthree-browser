@@ -31,7 +31,9 @@ Open **More actions → Branch → Include archived evidence** to review earlier
 
 ## Conversations and commands
 
-Open **… → Search and commands** or press **⌘K** or **Ctrl+K** to search conversation titles, view saved answers, navigate related branches, adjust reading preferences or prepare a summary request. Press Enter to search available T3 message history in the current project. Refresh the thread list first to include newly created conversations. The search reads two conversations at a time and stops scheduling reads when closed. T3 can limit older history. Use **Save answer** to keep a bookmark and short excerpt. Drag PNG, JPEG or WebP images into the composer for review.
+Open **… → Search and commands** or press **⌘K** or **Ctrl+K** to search conversation titles, view saved answers, navigate related branches, adjust reading preferences, insert a built-in slash command, or prepare a summary request. In the composer, type `/summarize`, `/explain`, `/translate`, `/extract`, `/compare`, `/plan`, `/tasks`, `/skills`, or `/<saved-skill-name>` to run a prompt template or open the matching browser-task flow. Press Enter to search available T3 message history in the current project. Refresh the thread list first to include newly created conversations. The search reads two conversations at a time and stops scheduling reads when closed. T3 can limit older history. Use **Save answer** to keep a bookmark and short excerpt. Drag PNG, JPEG or WebP images into the composer for review.
+
+Clicking an inline citation `[1]`–`[5]` opens the attached source snapshot. When the cited sentence quotes a phrase from that page, Tea prefills **Locate on page** so you can scroll to and highlight the exact passage on the active tab.
 
 **Expand view** opens a widget in a larger dialog. A dashboard combines separate Markdown sections. The renderer supports basic MathML expressions, including powers, subscripts, fractions and square roots, in inline math or math fences. Flow fences render simple arrow chains such as `Search --> Review --> Shortlist`. Unsupported code stays readable as text. Interactive controls are implemented locally.
 

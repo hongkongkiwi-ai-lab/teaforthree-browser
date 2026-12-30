@@ -40,6 +40,8 @@ test("numeric reports only send changes on the approved document", () => {
 });
 import { permitted, step } from "../extension/agent/engine.js";
 import { restrict } from "../extension/rules.js";
+import { BUILTIN_SLASH, parseSlash, slugify } from "../extension/slash.js";
+import { extractQuote } from "../extension/chat.js";
 test("task grants require the exact tab, scheme, host, port and action", () => {
   const page = { location: "https://example.com:9443/first", id: 1 };
   const job = {
@@ -66,4 +68,43 @@ test("task grants require the exact tab, scheme, host, port and action", () => {
     assert.throws(() =>
       restrict({ ["Disable" + feature]: true }, null, false, feature),
     );
+});
+test("slash commands parse built-ins, saved skills, and reject unknown names", () => {
+  assert.equal(parseSlash("hello world"), null);
+  assert.ok(BUILTIN_SLASH.length >= 6);
+  const sum = parseSlash("/summarize focus on pricing");
+  assert.equal(sum.kind, "prompt");
+  assert.equal(sum.name, "summarize");
+  assert.match(sum.prompt, /focus on pricing/);
+  const tr = parseSlash("/translate Japanese");
+  assert.equal(tr.kind, "prompt");
+  assert.match(tr.prompt, /Japanese/);
+  assert.deepEqual(parseSlash("/tasks"), { kind: "tasks", name: "tasks" });
+  assert.deepEqual(parseSlash("/skills"), { kind: "skills", name: "skills" });
+  const plan = parseSlash("/compare compare flights");
+  assert.equal(plan.kind, "plan");
+  assert.equal(plan.name, "compare");
+  assert.equal(plan.goal, "compare flights");
+  assert.equal(slugify("Daily Triage!"), "daily-triage");
+  const skill = { title: "Daily Triage!", goal: "Check inbox" };
+  const matched = parseSlash("/daily-triage urgent only", [skill]);
+  assert.equal(matched.kind, "skill");
+  assert.equal(matched.skill, skill);
+  assert.equal(matched.rest, "urgent only");
+  assert.deepEqual(parseSlash("/nope"), { kind: "unknown", name: "nope" });
+});
+test("extractQuote extracts quoted or backticked phrases immediately before a citation", () => {
+  assert.equal(
+    extractQuote('The page states "Visible project brief" '),
+    "Visible project brief",
+  );
+  assert.equal(
+    extractQuote("Matches “Visible project brief” "),
+    "Visible project brief",
+  );
+  assert.equal(
+    extractQuote("Contains `Visible project brief` "),
+    "Visible project brief",
+  );
+  assert.equal(extractQuote("First sentence. Unquoted text "), "");
 });

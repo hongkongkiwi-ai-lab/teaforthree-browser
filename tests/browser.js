@@ -146,7 +146,7 @@ wss.on("connection", (socket) =>
 End of comparison.`
               : stale
                 ? 'T3_ACTION {"source":1,"kind":"click","id":"E1"}'
-                : 'Ready.\nT3_ACTION {"source":1,"kind":"fill","id":"E2","value":"Sam"}',
+                : 'Ready. See "Visible project brief" [1].\nT3_ACTION {"source":1,"kind":"fill","id":"E2","value":"Sam"}',
           runId,
         },
       );
@@ -306,6 +306,35 @@ try {
   await page.evaluate(
     () => (document.querySelector("p").textContent = "Visible project brief"),
   );
+  await panel.click(".assistant .inline-cite");
+  await panel.waitForSelector('dialog[open] input[aria-label="Quote to locate on page"]');
+  assert.equal(
+    await panel.inputValue('dialog[open] input[aria-label="Quote to locate on page"]'),
+    "Visible project brief",
+  );
+  await panel.click("text=Locate on page");
+  await panel.waitForSelector("#detail :text('Highlighted on the active tab.')");
+  assert.equal(
+    await page.evaluate(() => window.getSelection()?.toString()),
+    "Visible project brief",
+  );
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await panel.click("#cancel");
+  await panel.fill("#ask", "/nope");
+  await panel.click("#send");
+  await panel.waitForSelector("#error");
+  assert.match(await panel.innerText("#error"), /Unknown slash command \/nope/);
+  await panel.fill("#ask", "/summarize focus on brief");
+  const beforeSlash = commands.length;
+  const beforeAssistant = await panel.locator(".assistant").count();
+  await panel.click("#send");
+  await panel.waitForFunction(
+    (n) => document.querySelectorAll(".assistant").length === n,
+    beforeAssistant + 1,
+  );
+  assert.equal(commands.length, beforeSlash + 1);
+  assert.match(commands[beforeSlash].text, /Summarize the attached content clearly/);
+  assert.match(commands[beforeSlash].text, /Focus: focus on brief/);
   await panel.click('.assistant button:has-text("Second page")');
   assert.match(await panel.innerText("#detail"), /Compare this option/);
   await panel.click("#cancel");

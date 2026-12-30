@@ -10,6 +10,8 @@ This update builds on the [1.0 checks](verification-1.0.md) and the [earlier cap
 - A model fixture requests a disabled click. The task hands control back without another click. Unit checks cover mismatched tab, scheme, hostname and port.
 - A two-tab scheduled report stays local. A separately approved numeric monitor pauses, resumes and sends a changed number with no surrounding document text. Unit checks cover missing, ambiguous and changed documents.
 - History review uses synthetic entries in a temporary profile. It checks blocked sites, duplicate paths, removal of query parameters and draft insertion. It does not exercise the live Chrome permission prompt.
+- Inline citations `[1]`–`[5]` extract quoted evidence before the citation and offer **Locate on page** to scroll to and highlight the exact passage on the active tab.
+- Composer slash commands (`/summarize`, `/explain`, `/translate`, `/extract`, `/compare`, `/plan`, `/tasks`, `/skills`, and saved skill names) expand into structured prompts or open the browser task planner and skills views, and are listed in **Search and commands** (`⌘K` / `Ctrl+K`).
 
 ## Remaining differences
 

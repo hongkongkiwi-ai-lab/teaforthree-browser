@@ -24,6 +24,8 @@ import {
   formatExpiry,
   connectionBadge,
 } from "./connection.js";
+import { BUILTIN_SLASH, parseSlash } from "./slash.js";
+import { observePage } from "./agent/observe.js";
 let accounts = [],
   viewKey,
   promptKey;
@@ -1256,11 +1258,25 @@ function commands() {
     }
   };
   show();
+  const slashRow = el("div");
+  slashRow.className = "row";
+  for (const item of BUILTIN_SLASH) {
+    const b = button("/" + item.name, () => {
+      dialog.close();
+      if (item.kind === "tasks") return browserTasks.home();
+      if (item.kind === "skills") return browserTasks.skills();
+      $("ask").value = "/" + item.name + (item.args ? " " : "");
+      $("ask").focus();
+    });
+    b.title = item.description;
+    slashRow.append(b);
+  }
   const closed = confirm(
     "Conversations and commands",
     [
       query,
       actions,
+      slashRow,
       readingList(),
       el(
         "small",
@@ -2053,65 +2069,106 @@ function labelFor(s, i) {
   );
 }
 function sourceButtons(parent, sources) {
-  sources.forEach((s, i) =>
-    parent.append(
-      button(labelFor(s, i) + " · " + age(s.time), () => {
-        const result = el("div");
-        const compare = button("Compare with current tab", async () => {
-          try {
-            const [tab] = await chrome.tabs.query({
-              active: true,
-              currentWindow: true,
-            });
-            const matches = (url) =>
-              new URL(url).origin + new URL(url).pathname === s.url;
-            if (!tab?.url || !matches(tab.url))
-              throw Error(
-                "Open the original site and path, then grant access using the teacup.",
-              );
-            const fresh = await capture(tab.id, false, s.selection);
-            if (!matches(fresh.url))
-              throw Error("The page changed during capture.");
-            const changes = diff(s.text, fresh.text);
-            result.replaceChildren(
-              el(
-                "strong",
-                s.text === fresh.text ? "Matching text" : "Text differs",
-              ),
-              el(
-                "small",
-                "Compared with the current selection or viewport. Accounts and URL parameters can differ.",
-              ),
-              el("pre", changes || "No distinct lines added or removed."),
+  sources.forEach((s, i) => {
+    const btn = button(labelFor(s, i) + " · " + age(s.time), () => {
+      const initialQuote = btn.dataset.quote || "";
+      delete btn.dataset.quote;
+      const result = el("div");
+      const quoteInput = el("input");
+      quoteInput.type = "search";
+      quoteInput.placeholder = "Exact phrase to locate on the live page";
+      quoteInput.setAttribute("aria-label", "Quote to locate on page");
+      quoteInput.maxLength = 240;
+      quoteInput.value = initialQuote;
+      const locate = button("Locate on page", async () => {
+        try {
+          const q = quoteInput.value.trim();
+          if (q.length < 4 || q.length > 240)
+            throw Error("Enter a quote between 4 and 240 characters.");
+          const [tab] = await chrome.tabs.query({
+            active: true,
+            currentWindow: true,
+          });
+          const matches = (url) =>
+            new URL(url).origin + new URL(url).pathname === s.url;
+          if (!tab?.url || !matches(tab.url))
+            throw Error(
+              "Open the original site and path, then grant access using the teacup.",
             );
-            if (s.text !== fresh.text)
-              result.append(
-                button("Use updated text in draft", () => {
-                  try {
-                    addReviewed([fresh]);
-                    dialog.close("no");
-                  } catch (e) {
-                    result.textContent = e.message;
-                  }
-                }),
-              );
-          } catch (e) {
-            result.textContent = e.message;
-          }
-        });
-        return confirm(
-          "Source " + (i + 1),
-          [
-            el("small", age(s.time) + " · Page content may have changed."),
-            compare,
-            result,
-            ...preview(s),
-          ],
-          "",
-        );
-      }),
-    ),
-  );
+          await allow(tab.url);
+          const [res] = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            func: observePage,
+            args: [{ op: "quote", url: tab.url, quote: q }],
+          });
+          if (!res?.result || res.result.error)
+            throw Error(
+              res?.result?.error || "Quote changed or spans multiple elements.",
+            );
+          result.textContent = "Highlighted on the active tab.";
+        } catch (e) {
+          result.textContent = e.message;
+        }
+      });
+      const compare = button("Compare with current tab", async () => {
+        try {
+          const [tab] = await chrome.tabs.query({
+            active: true,
+            currentWindow: true,
+          });
+          const matches = (url) =>
+            new URL(url).origin + new URL(url).pathname === s.url;
+          if (!tab?.url || !matches(tab.url))
+            throw Error(
+              "Open the original site and path, then grant access using the teacup.",
+            );
+          const fresh = await capture(tab.id, false, s.selection);
+          if (!matches(fresh.url))
+            throw Error("The page changed during capture.");
+          const changes = diff(s.text, fresh.text);
+          result.replaceChildren(
+            el(
+              "strong",
+              s.text === fresh.text ? "Matching text" : "Text differs",
+            ),
+            el(
+              "small",
+              "Compared with the current selection or viewport. Accounts and URL parameters can differ.",
+            ),
+            el("pre", changes || "No distinct lines added or removed."),
+          );
+          if (s.text !== fresh.text)
+            result.append(
+              button("Use updated text in draft", () => {
+                try {
+                  addReviewed([fresh]);
+                  dialog.close("no");
+                } catch (e) {
+                  result.textContent = e.message;
+                }
+              }),
+            );
+        } catch (e) {
+          result.textContent = e.message;
+        }
+      });
+      const locateRow = el("div");
+      locateRow.className = "row";
+      locateRow.append(quoteInput, locate);
+      return confirm(
+        "Source " + (i + 1),
+        [
+          el("small", age(s.time) + " · Page content may have changed."),
+          locateRow,
+          compare,
+          result,
+          ...preview(s),
+        ],
+        "",
+      );
+    });
+    parent.append(btn);
+  });
 }
 function preview(s) {
   return [
@@ -2419,7 +2476,42 @@ async function review({ source, control, action }) {
 }
 async function send(direct = false) {
   if (run || locked || $("conversation").hidden) return;
-  const prompt = $("ask").value.trim();
+  let prompt = $("ask").value.trim();
+  if (prompt.startsWith("/")) {
+    const savedSkills = await browserTasks.savedSkills().catch(() => []);
+    const parsed = parseSlash(prompt, savedSkills);
+    if (parsed?.kind === "tasks") {
+      $("ask").value = "";
+      return browserTasks.home();
+    }
+    if (parsed?.kind === "skills") {
+      $("ask").value = "";
+      return browserTasks.skills();
+    }
+    if (parsed?.kind === "plan") {
+      if (sources.length || picture)
+        throw Error(
+          "Remove existing attachments and choose task tabs in the planner.",
+        );
+      $("ask").value = "";
+      return browserTasks.plan(parsed.goal);
+    }
+    if (parsed?.kind === "skill") {
+      $("ask").value = "";
+      return browserTasks.useSkill(parsed.skill);
+    }
+    if (parsed?.kind === "prompt") {
+      prompt = parsed.prompt;
+    } else if (parsed?.kind === "unknown") {
+      throw Error(
+        "Unknown slash command /" +
+          parsed.name +
+          ". Try " +
+          BUILTIN_SLASH.map((c) => "/" + c.name).join(", ") +
+          " or a saved skill name.",
+      );
+    }
+  }
   if (/^@(?:browser|chrome)(?:\s|$)/i.test(prompt)) {
     if (sources.length || picture)
       throw Error(

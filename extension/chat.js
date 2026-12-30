@@ -759,10 +759,20 @@ function flow(code) {
   return chart;
 }
 
+export function extractQuote(before) {
+  const m = String(before || "").match(
+    /(?:"([^"\n]{6,240})"|“([^”\n]{6,240})”|`([^`\n]{6,240})`)\s*$/,
+  );
+  return (m?.[1] || m?.[2] || m?.[3] || "").trim();
+}
+
 function inline(parent, text, cite) {
+  let cursor = 0;
   for (const part of text.split(
     /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]{1,180}\]\(https:\/\/[^\s)]+\)|\[\d{1,2}\]|~~[^~\n]+~~|\*[^*\n]+\*|\\\([^\n]{1,500}?\\\)|\$(?!\s)[^$\n]{1,500}(?<!\s)\$(?!\d))/g,
   )) {
+    const start = cursor;
+    cursor += part.length;
     const url = part.startsWith("[") && sourceUrl(part);
     if (url) {
       const link = el(
@@ -778,8 +788,15 @@ function inline(parent, text, cite) {
       cite?.[Number(part.slice(1, -1)) - 1]
     ) {
       const source = cite[Number(part.slice(1, -1)) - 1];
-      const b = button(part, () => source.click());
-      b.title = source.textContent;
+      const quote = extractQuote(text.slice(0, start));
+      const b = button(part, () => {
+        if (quote) source.dataset.quote = quote;
+        else delete source.dataset.quote;
+        source.click();
+      });
+      b.title = quote
+        ? source.textContent + " — Locate: " + quote.slice(0, 60)
+        : source.textContent;
       b.className = "inline-cite";
       parent.append(b);
     } else if (part.startsWith("**") && part.endsWith("**") && part.length > 4)

@@ -33,6 +33,7 @@ execFileSync(
     "voice-live.js",
     "voice-worklet.js",
     "everyday.js",
+    "slash.js",
     "rules.js",
     "accounts.js",
     "connection.js",

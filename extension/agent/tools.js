@@ -677,6 +677,8 @@ export function extraTools(ui) {
   return {
     ideas,
     skills,
+    saved,
+    use,
     rewrite,
     bridgePanel,
     inbox,

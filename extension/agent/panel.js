@@ -724,5 +724,12 @@ export function mountTasks(bridge) {
   bridge.tools = extra;
   bridge.openTasks = home;
   update().catch(() => {});
-  return { plan, home, extra };
+  return {
+    plan,
+    home,
+    extra,
+    skills: extra.skills,
+    useSkill: extra.use,
+    savedSkills: extra.saved,
+  };
 }
