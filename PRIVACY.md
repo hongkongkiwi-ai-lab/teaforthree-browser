@@ -1,6 +1,6 @@
 # Tea for Three privacy notice
 
-Effective 26 December 2026. Tea for Three is an independent extension maintained by hongkongkiwi-ai-lab. This notice covers the desktop extension and the optional local Tea bridge.
+Effective 26 December 2026. Tea for Three is an independent extension maintained by hongkongkiwi-browser. This notice covers the desktop extension and the optional local Tea bridge.
 
 ## What leaves your browser
 
@@ -28,7 +28,7 @@ The local SQLite database is outside Chrome. Tea does not encrypt it. Disconnect
 
 Loading media or opening a link contacts its destination. Portable boards and choice exports contain readable data. Keep them private and delete downloaded copies separately.
 
-For privacy questions, [contact the maintainers](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/issues/new). Issues are public. Never post personal data, tokens, transcripts or private screenshots.
+For privacy questions, [contact the maintainers](https://github.com/hongkongkiwi-browser/teaforthree-browser/issues/new). Issues are public. Never post personal data, tokens, transcripts or private screenshots.
 
 ## Conversation handoffs
 

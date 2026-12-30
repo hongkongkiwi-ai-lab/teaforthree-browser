@@ -77,9 +77,9 @@ Use **T3 chat & tools** to send typed or dictated requests directly to the selec
 
 ## Install with Extainium
 
-On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-browser/extainium) and add `hongkongkiwi-ai-lab/teaforthree-browser`. Select **teaforthree-browser.crx**, choose **Add to Extainium**, then install and approve the Chromium prompt. Use the CRX for a stable extension ID across releases.
+On desktop ungoogled Chromium, open [Extainium](https://github.com/hongkongkiwi-browser/extainium) and add `hongkongkiwi-browser/teaforthree-browser`. Select **teaforthree-browser.crx**, choose **Add to Extainium**, then install and approve the Chromium prompt. Use the CRX for a stable extension ID across releases.
 
-- [Signed extension](https://github.com/hongkongkiwi-ai-lab/teaforthree-browser/releases/latest/download/teaforthree-browser.crx)
+- [Signed extension](https://github.com/hongkongkiwi-browser/teaforthree-browser/releases/latest/download/teaforthree-browser.crx)
 - Expected ID is `gkgdpjkpniggjcpbmainkaifljdpcebp`.
 - If Chromium downloads the file without offering installation, follow Extainium's desktop setup instructions.
 - Continue with step 3 below.
